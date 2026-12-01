@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://hall.quantumv.dev/"><strong>Walk the gallery →</strong></a><br>
-  <sub>Six floors around an atrium, from Recluda's server room and the cryostat lab to the builder's office. Walk up to a display and step inside to see the project. Runs in the browser on desktop and mobile.</sub>
+  <sub>Eight floors around an atrium, from two AI proving grounds, Recluda's server room and the cryostat lab to the builder's office. Walk up to a display and step inside to see the project. Runs in the browser on desktop and mobile.</sub>
 </p>
 
 ## Apps
