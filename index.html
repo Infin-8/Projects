@@ -7320,7 +7320,7 @@ const PLATFORM_STATIONS = [
   { id: 'lock', title: 'The lock', text: 'The key\'s tip goes into the lock, and turning it opens two doors: what the service gives you. One seed and one generator are behind both. Tap it to turn the key again.' },
   { id: 'fair', title: 'Provably fair draws', text: 'Door 1. Locked in before you play: the fingerprint of a secret seed is shown first, your browser adds its own seed, and the result comes back with the seed so anyone can check it. Tap the screen to draw a loot drop through the live API.' },
   { id: 'api', title: 'The QRNG API', text: 'Door 2. Random bytes, integers, floats and UUIDs from the quantum-seeded generator, free and with no account. Tap the screen for a real call: 32 bytes, the way a QES-256 key is made, and a UUID.' },
-  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and each run\'s fingerprint, live from the attestation. They document where the seed came from, not each byte.' }
+  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and each run\'s fingerprint, live from the attestation. They document where the seed came from, not each byte. Provenance is not what keeps a draw safe: its secret seed is 256 bits, so even Grover search would need about 2^128 steps to guess it, far beyond any machine.' }
 ];
 
 function textSprite(lines, w, h, scaleW) {
@@ -7698,6 +7698,13 @@ function buildPlatformWorld() {
     }
     mono(`ALL ${A.total_satellites} SEEDS, HASHED INTO ONE FINGERPRINT`, 56, y + 10, '#8e99b0', 22);
     mono(String(A.master_fingerprint).slice(0, 32), 56, y + 54, '#f1e6cf', 32); mono(String(A.master_fingerprint).slice(32), 56, y + 94, '#f1e6cf', 32);
+    // provenance shows where the seed came from; what keeps a draw safe, Grover search included, is a big secret seed
+    const gy = Math.min(y + 160, 790);
+    mono('SAFE FROM GROVER SEARCH?', 56, gy, '#5ff0ff', 22);
+    p.fillStyle = '#d6dbe6'; p.font = '24px "IBM Plex Sans", sans-serif';
+    p.fillText('Each fair draw commits to a secret 256-bit seed. Grover search would cut the work of guessing it', 56, gy + 36);
+    p.fillText('from about 2^256 steps to about 2^128: still far beyond any machine. On L3, ibm_kingston found', 56, gy + 68);
+    p.fillText('1 item in 32 only about a third of the time.', 56, gy + 100);
     p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif';
     p.fillText(`${shown} of ${total} job IDs listed, live from the attestation. Check any job at quantum.ibm.com/jobs/{id}.`, 56, 930);
     p.fillText('They document the seed, not each byte: the generator mixes in fresh system randomness every call.', 56, 966);
