@@ -7,7 +7,7 @@
 <title>Quantum Hall</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=qv">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=qv">
-<meta name="description" content="Quantum Hall: a six-floor 3D gallery of Infin-8's projects. KaizenDoku, the STEADYWATCH™ HANDHELD practice panel, the Quantum V^ Platform and its VAULT™, VIPER™ and LOTUS™ entropy pools, Recluda and its server room, and Vee, the holographic guide.">
+<meta name="description" content="Quantum Hall: a six-floor 3D gallery of Infin-8's projects. KaizenDoku, the STEADYWATCH™ HANDHELD practice panel, the Quantum V^ Platform and its quantum-seeded randomness, Recluda and its server room, and Vee, the holographic guide.">
 <meta property="og:title" content="Quantum Hall">
 <meta property="og:description" content="Eight floors around an atrium, from two AI proving grounds, a server room and a cryostat lab to the builder's office. Walk up to a display and step inside to see the project.">
 <meta property="og:image" content="https://hall.quantumv.dev/assets/gallery-preview.png">
@@ -577,7 +577,7 @@ const ABOUT = {
   desc: 'Software engineer with a foundation in semiconductor manufacturing, enterprise operations and hands-on education, now building at the intersection of quantum computing and applied cryptography. Comfortable across the full stack, from low-level hardware and sensor data to backend APIs and polished mobile UI.',
   sectionTitle: 'Experience',
   modules: [
-    ['Quantum V^ LLC', 'Founder, November 2025 to present. Building the Quantum V^ Platform, its apps and the entropy pools.'],
+    ['Quantum V^ LLC', 'Founder, November 2025 to present. Building the Quantum V^ Platform, its apps and its quantum-seeded randomness service.'],
     ['American Manufacturing & Embroidery', 'CNC Operator, April 2026 to September 2026. Precision cutting on CO2 laser, pneumatic die and 5-axis rotary systems.'],
     ['Persevere NOW', 'Senior Software Developer & Teaching Assistant, 2022 to 2025. Taught cohorts of 20 students.'],
     ['Express Scripts', 'Lead Pharmacy Technician, DOD Overseas & Expatriate Team, 2012 to 2018. Led a team of about 20.'],
@@ -585,7 +585,7 @@ const ABOUT = {
   ],
   stack: 'Swift · SwiftUI · Python · JavaScript · React Native · Flask · Node.js · Qiskit · CryptoKit',
   roles: [
-    { co: 'Quantum V^ LLC', title: 'Founder', years: 'NOV 2025 – NOW', line: 'Building the Quantum V^ Platform, its apps and the VAULT™, VIPER™ and LOTUS™ entropy pools.' },
+    { co: 'Quantum V^ LLC', title: 'Founder', years: 'NOV 2025 – NOW', line: 'Building the Quantum V^ Platform, its apps and its quantum-seeded randomness service.' },
     { co: 'American Manufacturing & Embroidery', short: 'American Manufacturing', noTimeline: true, title: 'CNC Operator', years: 'APR – SEP 2026', line: 'Precision cutting on CO2 laser, pneumatic die and 5-axis rotary systems.' },
     { co: 'Persevere NOW', title: 'Senior Software Developer & Teaching Assistant', years: '2022 – 2025', line: 'Taught software engineering to cohorts of 20 students.' },
     { co: 'Express Scripts', title: 'Lead Pharmacy Technician, DOD Overseas & Expatriate Team', years: '2012 – 2018', line: 'Led a team of about 20 licensed professionals.' },
@@ -703,72 +703,11 @@ function drawRecludaDisplay(c, img, p) {
   drawVersionBadge(c, p);
 }
 const DRAW = { kaizendoku: drawLogo, handheld: drawLogo, recluda: drawRecludaDisplay, platform: drawPlatform };
-/* ---------- The Platform Wing: VAULT™, VIPER™, LOTUS™ (entropy pools) and OIDC ----------
-   Each pool's nodes are exactly the Hurwitz quaternions of norm p (prime p = 5, 13, 17):
-   integer quaternions (a, b, c, d) and half-integer ones (all four coordinates odd/2) with
-   a² + b² + c² + d² = p. There are 24 × (p + 1) of them: 144, 336 and 432. */
-function hurwitzShell(p) {
-  const out = [], r = Math.ceil(Math.sqrt(p));
-  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) for (let d = -r; d <= r; d++)
-    if (a * a + b * b + c * c + d * d === p) out.push({ q: [a, b, c, d], half: false });
-  const R = 2 * r + 1;
-  for (let a = -R; a <= R; a += 2) for (let b = -R; b <= R; b += 2) for (let c = -R; c <= R; c += 2) for (let d = -R; d <= R; d += 2)
-    if (a * a + b * b + c * c + d * d === 4 * p) out.push({ q: [a / 2, b / 2, c / 2, d / 2], half: true });
-  return out;
-}
-// Families: nodes grouped by their sorted absolute coordinates (all sign changes and orderings of one pattern)
-function shellFamilies(nodes) {
-  const fam = new Map();
-  for (const n of nodes) { const k = n.q.map(Math.abs).sort((x, y) => y - x).join(','); fam.set(k, { half: n.half, count: (fam.get(k)?.count || 0) + 1 }); }
-  return [...fam.entries()].map(([k, v]) => ({ abs: k.split(',').map(Number), ...v }));
-}
-function famLabel(f) {
-  if (!f.half) return `(${f.abs.map(x => x ? '±' + x : '0').join(', ')})`;
-  return `½(${f.abs.map(x => '±' + (x * 2)).join(', ')})`;
-}
-// Nearest-neighbour edges (pairs at the smallest 4D distance), computed exactly
-function shellEdges(nodes) {
-  let min = Infinity; const d2 = (u, v) => u.q.reduce((s, x, i) => s + (x - v.q[i]) ** 2, 0);
-  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) { const d = d2(nodes[i], nodes[j]); if (d > 1e-9 && d < min) min = d; }
-  const e = [];
-  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (Math.abs(d2(nodes[i], nodes[j]) - min) < 1e-9) e.push(i, j);
-  return e;
-}
-// 4D → 3D: a slow double rotation (planes a–d and b–c), then a perspective projection along a
-function projectNode(q, s, t1, t2, R, out, o) {
-  const a0 = q[0] / s, b0 = q[1] / s, c0 = q[2] / s, d0 = q[3] / s;
-  const a = a0 * Math.cos(t1) - d0 * Math.sin(t1), d = a0 * Math.sin(t1) + d0 * Math.cos(t1);
-  const b = b0 * Math.cos(t2) - c0 * Math.sin(t2), c = b0 * Math.sin(t2) + c0 * Math.cos(t2);
-  const k = R / (2.2 - a);
-  out[o] = b * k; out[o + 1] = c * k; out[o + 2] = d * k;
-}
-function poolModules(p) {
-  const nodes = hurwitzShell(p), fams = shellFamilies(nodes);
-  const ints = fams.filter(f => !f.half), halfs = fams.filter(f => f.half);
-  const sum = a => a.reduce((s, f) => s + f.count, 0);
-  const list = a => a.map(f => `${famLabel(f)}: ${f.count}`).join(' · ');
-  return [
-    [`PRIME p = ${p}`, `Every node is a Hurwitz quaternion a + bi + cj + dk with a² + b² + c² + d² = ${p}.`],
-    [`${nodes.length} NODES`, `Exactly 24 × (p + 1) Hurwitz quaternions have norm ${p}: 24 × ${p + 1} = ${nodes.length}.`],
-    [`INTEGER · ${sum(ints)}`, `${list(ints)}, counting every sign and ordering.`],
-    [`HALF-INTEGER · ${sum(halfs)}`, `${list(halfs)}, counting every sign and ordering.`]];
-}
-// Artwork for a pool: its shell projected from 4D, with nearest-neighbour edges
-function poolArtCanvas(p, name, color, color2, size = 1024) {
-  const c = mk(size, size), g = c.getContext('2d'), nodes = hurwitzShell(p), edges = shellEdges(nodes), s = Math.sqrt(p);
-  const bg = g.createRadialGradient(size / 2, size * 0.45, 40, size / 2, size * 0.45, size * 0.7); bg.addColorStop(0, '#141a2a'); bg.addColorStop(1, '#05070b');
-  g.fillStyle = bg; g.fillRect(0, 0, size, size);
-  const pts = new Float32Array(nodes.length * 3); nodes.forEach((n, i) => projectNode(n.q, s, 0.55, 0.35, 1, pts, i * 3));
-  const sc = size * 0.42, cx = size / 2, cy = size * 0.44, X = i => cx + pts[i * 3] * sc + pts[i * 3 + 2] * sc * 0.35, Y = i => cy - pts[i * 3 + 1] * sc + pts[i * 3 + 2] * sc * 0.2;
-  g.strokeStyle = color; g.globalAlpha = 0.28; g.lineWidth = size / 900;
-  for (let k = 0; k < edges.length; k += 2) { g.beginPath(); g.moveTo(X(edges[k]), Y(edges[k])); g.lineTo(X(edges[k + 1]), Y(edges[k + 1])); g.stroke(); }
-  g.globalAlpha = 1;
-  nodes.forEach((n, i) => { g.fillStyle = n.half ? color2 : color; g.beginPath(); g.arc(X(i), Y(i), size / (n.half ? 230 : 170), 0, Math.PI * 2); g.fill(); });
-  g.textAlign = 'center';
-  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText(name, cx, size * 0.86);
-  g.fillStyle = color; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText(`ENTROPY POOL · p = ${p} · ${nodes.length} NODES`, cx, size * 0.92);
-  return c;
-}
+/* The three IBM Quantum seed runs behind the QRNG's seed (912 seeds from 19 jobs, hashed into one 256-bit seed).
+   The API still keys them VAULT, VIPER and LOTUS; since 2026-12-06 the hall calls them Seed 0, 1 and 2. Until then
+   they were shown as three entropy pools with Hurwitz-lattice art, a security story that was retracted. */
+const SEED_RUNS = [{ key: 'VAULT', name: 'Seed 0', color: '#3fe0e0', seeds: 144 }, { key: 'VIPER', name: 'Seed 1', color: '#ff5a4e', seeds: 336 }, { key: 'LOTUS', name: 'Seed 2', color: '#ffc24a', seeds: 432 }];
+const SEED_NAME = Object.fromEntries(SEED_RUNS.map(s => [s.key, s.name])), SEED_C = Object.fromEntries(SEED_RUNS.map(s => [s.key, s.color]));
 function oidcArtCanvas(size = 1024) {
   const c = mk(size, size), g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, 0, size); bg.addColorStop(0, '#062026'); bg.addColorStop(1, '#05070b');
@@ -786,24 +725,7 @@ function oidcArtCanvas(size = 1024) {
   g.fillStyle = '#2dd4bf'; g.font = `600 ${30 * k}px "IBM Plex Mono", monospace`; g.fillText('SIGN-IN APPROVAL · RFC 8628', fx, 920 * k);
   return c;
 }
-const POOLS = [
-  { id: 'vault', name: 'VAULT™', prime: 5, color: '#3fe0e0', color2: '#9ff8ff', bg: '#06141c', page: 'game' },
-  { id: 'viper', name: 'VIPER™', prime: 13, color: '#ff5a4e', color2: '#ffb3a8', bg: '#1a0808', page: 'game-336' },
-  { id: 'lotus', name: 'LOTUS™', prime: 17, color: '#ffc24a', color2: '#ffe3a3', bg: '#1a1406', page: 'game-432' }];
-// the Platform Wing is L3: VAULT™ and VIPER™ face the lift, LOTUS™ is across the atrium. Recluda VPN is on B2's north wall
 const WING_PROJECTS = [
-  ...POOLS.map((P, i) => ({
-    id: P.id, name: P.name, kind: 'pool', prime: P.prime, inWing: true, wing: 'Platform',
-    tagline: `Entropy pool · p = ${P.prime} · ${24 * (P.prime + 1)} nodes`,
-    desc: `A quantum-harvested entropy pool. Its ${24 * (P.prime + 1)} nodes are exactly the Hurwitz quaternions of norm ${P.prime}: one shell of the F4 lattice, the Hurwitz order.`,
-    modules: poolModules(P.prime),
-    stack: 'IBM Quantum entropy · Hurwitz quaternions · F4 lattice',
-    links: [[`Open ${P.name}`, `https://quantumv.dev/${P.page}`], ['Quantum V^', 'https://quantumv.dev/']],
-    site: { url: `https://quantumv.dev/${P.page}`, label: 'Quantum V^', addr: `https://quantumv.dev/${P.page}`, shot: `assets/site-${P.id}.jpg`,
-      heading: 'Live pool', cardText: 'The screen on your right opens the live pool on the Quantum V^ site.' },
-    theme: { bg: P.bg, fg: '#f1e6cf', accent: P.color }, poolColor: P.color, poolColor2: P.color2, logo: null,
-    floor: 'l3', pos: i < 2 ? [i ? -3.6 : 3.6, 3.1, 5.92] : [-7.92, 3.1, -4], rotY: i < 2 ? Math.PI : Math.PI / 2, size: [3.3, 3.3]
-  })),
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -819,7 +741,6 @@ const WING_PROJECTS = [
       heading: 'recluda.com', cardText: 'The screen on your right opens recluda.com.' },
     theme: { bg: '#04161a', fg: '#e6fbf7', accent: '#2dd4bf' }, logo: null,
     floor: 'b2', pos: [-7.92, 3.6, -7.4], rotY: Math.PI / 2, size: [4.2, 4.2] }];   // the west wall, seen through the glass server room (beside the rack) as you arrive
-for (const P of POOLS) DRAW[P.id] = c => { const a = poolArtCanvas(P.prime, P.name, P.color, P.color2); c.getContext('2d').drawImage(a, 0, 0, c.width, c.height); };
 DRAW.oidc = c => c.getContext('2d').drawImage(oidcArtCanvas(), 0, 0, c.width, c.height);
 
 
@@ -915,7 +836,7 @@ const FLOORS = [
     annex: { x0: -17, x1: -8, z0: 0.6, z1: 9.9, h: 6, door: { z: 5.25, w: 2.4, h: 3.4 } },   // the AI Workers room, through a doorway in the west wall,
     annexE: { x0: 8, x1: 40, z0: -1.4, z1: 11.4, h: 6, door: { z: 5.0, w: 2.4, h: 3.4 } } },   // and across the lobby, the Entropy Room, through the east wall (on the light path to the lift, z 5)
   { id: 'l2', short: 'Apps', tag: 'L2', name: 'Apps', y: 10, h: 8, x0: -8, x1: 8, z0: -11, z1: 7, lightsZ: [3, -6], look: [0, 6.9, 0.06], hello: ['L2 · Apps.', 'KaizenDoku, STEADYWATCH™ HANDHELD and Recluda, all on the App Store.'] },
-  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Three entropy pools: VAULT™, VIPER™ and LOTUS™.'] },
+  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Where the column of light from the lab ends.'] },
   { id: 'l4', short: 'Office', tag: 'L4', name: "Builder's Office", y: 26, h: 6, x0: -8, x1: 8, z0: -8, z1: 4, lightsZ: [-2], look: [0, 3.86, 0.05], hello: ["L4 · The builder's office.", 'Step through the glass door for the Resume.'] }];
 const FI = Object.fromEntries(FLOORS.map((F, i) => [F.id, i]));
 // L4's south wall, as you face it: Vee's Nesting Station and reception, her user manual and 'How Vee works' in one
@@ -976,202 +897,6 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0x3fe0e0 });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.3 });
 const colMat = new THREE.MeshStandardMaterial({ color: 0x2b3142, metalness: 0.6, roughness: 0.4 });
 
-// A pool's shell as a 3D object: every node a glowing point, nearest neighbours joined, turning slowly in 4D
-/* UnifiedQubitStyling: Perlin noise + ECHO bilateral shadowing + Tesla 3-6-9 harmonics.
-   Copied unchanged from STEADYWATCH-QUANTUM-DEMO/js/unified-qubit-styling.js, the same styling
-   VAULT™, VIPER™ and LOTUS™ use on the Quantum V^ site. */
-class UnifiedQubitStyling {
-    constructor() {
-        this.noiseState = {
-            lastNoiseUpdateTime: 0,
-            smoothedNoiseValue: 0,
-            noiseSmoothingTimeConstant: 0.5
-        };
-        this.shadowParams = {
-            lightAngle: 45.0,
-            baseGlowIntensity: 0.15,
-            glowIntensityRange: 0.12,
-            baseShadowRadius: 2.0,
-            shadowRadiusRange: 2.0,
-            baseShadowIntensity: 0.55,
-            shadowIntensityRange: 0.25
-        };
-        this.teslaMultipliers = {
-            base: 1.0,
-            harmonic3: 1.0 / 3.0,
-            harmonic6: 1.0 / 6.0,
-            harmonic9: 1.0 / 9.0
-        };
-    }
-
-    hash(x) {
-        var wrapped = x % 2147483647;
-        var h = Math.abs(wrapped);
-        h = ((h * 1103515245) + 12345) & 0x7fffffff;
-        h = ((h * 1103515245) + 12345) & 0x7fffffff;
-        return (h % 2000000000) / 1000000000.0 - 1.0;
-    }
-
-    smoothstep(t) {
-        var clamped = Math.max(0.0, Math.min(1.0, t));
-        return clamped * clamped * clamped * (clamped * (clamped * 6.0 - 15.0) + 10.0);
-    }
-
-    lerp(a, b, t) {
-        return a + (b - a) * t;
-    }
-
-    gradient(x, t) {
-        return this.hash(x) * (t - x);
-    }
-
-    perlin1D(x) {
-        var wrappedX = x % 1000000.0;
-        var x0 = Math.floor(wrappedX);
-        var x1 = x0 + 1;
-        var fx = wrappedX - x0;
-        var g0 = this.gradient(x0, wrappedX);
-        var g1 = this.gradient(x1, wrappedX);
-        return this.lerp(g0, g1, this.smoothstep(fx));
-    }
-
-    generateNoise(time, frequency) {
-        frequency = frequency === undefined ? 1.0 : frequency;
-        var baseOctave = this.perlin1D(time * frequency * 0.5) * 0.6;
-        var detailOctave = this.perlin1D(time * frequency * 2.0) * 0.25;
-        var microOctave = this.perlin1D(time * frequency * 4.0) * 0.15;
-        var combined = baseOctave + detailOctave + microOctave;
-        return Math.max(-1.0, Math.min(1.0, combined));
-    }
-
-    smoothNoiseWithTime(rawNoise, currentTime, lastUpdateTime, previousSmoothed, timeConstant) {
-        var deltaTime = currentTime - lastUpdateTime;
-        var alpha = Math.min(1.0, deltaTime / timeConstant);
-        return alpha * rawNoise + (1.0 - alpha) * previousSmoothed;
-    }
-
-    calculateLightingFactor(rotationAngle) {
-        return (Math.cos(rotationAngle) + 1.0) / 2.0;
-    }
-
-    calculateBilateralShadowOffset(waveYOffset, lightAngleDegrees) {
-        lightAngleDegrees = lightAngleDegrees === undefined ? 45.0 : lightAngleDegrees;
-        var lightAngleRadians = lightAngleDegrees * Math.PI / 180.0;
-        return Math.abs(waveYOffset) * Math.tan(lightAngleRadians);
-    }
-
-    applyTeslaPattern(value, qubitIndex) {
-        var teslaGroup = qubitIndex % 3;
-        var multiplier = teslaGroup === 0 ? this.teslaMultipliers.base
-            : teslaGroup === 1 ? this.teslaMultipliers.harmonic3
-            : this.teslaMultipliers.harmonic6;
-        return value * multiplier;
-    }
-
-    calculateUnifiedStyle(qubitIndex, time, rotationAngle, basePosition) {
-        var noiseFrequency = 0.25;
-        var rawNoise = this.generateNoise(time, noiseFrequency);
-        var currentTime = time;
-        var lastUpdate = this.noiseState.lastNoiseUpdateTime || currentTime;
-        var smoothedNoise = this.smoothNoiseWithTime(
-            rawNoise,
-            currentTime,
-            lastUpdate,
-            this.noiseState.smoothedNoiseValue,
-            this.noiseState.noiseSmoothingTimeConstant
-        );
-        this.noiseState.smoothedNoiseValue = smoothedNoise;
-        this.noiseState.lastNoiseUpdateTime = currentTime;
-        var noiseFactor = 1.0 + (smoothedNoise * 0.05);
-        var lightingFactor = this.calculateLightingFactor(rotationAngle);
-        var waveYOffset = basePosition.y;
-        var bilateralShadowXOffset = this.calculateBilateralShadowOffset(waveYOffset);
-        var teslaPhase = this.applyTeslaPattern(rotationAngle, qubitIndex);
-        var glowIntensity = (this.shadowParams.baseGlowIntensity +
-            (lightingFactor * this.shadowParams.glowIntensityRange)) * noiseFactor;
-        var shadowRadius = ((this.shadowParams.baseShadowRadius +
-            (lightingFactor * this.shadowParams.shadowRadiusRange)) *
-            (this.shadowParams.shadowTightnessFactor || 1.0)) * noiseFactor;
-        var shadowIntensity = (this.shadowParams.baseShadowIntensity +
-            (lightingFactor * this.shadowParams.shadowIntensityRange)) * noiseFactor;
-        var blurRadius = (0.3 + ((1.0 - lightingFactor) * 0.9)) / noiseFactor;
-        return {
-            noiseFactor: noiseFactor,
-            smoothedNoise: smoothedNoise,
-            glowIntensity: Math.max(0.12, Math.min(0.3, glowIntensity)),
-            shadowRadius: Math.max(1.5, Math.min(5.0, shadowRadius)),
-            shadowIntensity: Math.max(0.5, Math.min(0.85, shadowIntensity)),
-            blurRadius: Math.max(0.3, Math.min(1.2, blurRadius)),
-            bilateralShadowXOffset: bilateralShadowXOffset,
-            lightingFactor: lightingFactor,
-            teslaPhase: teslaPhase,
-            teslaMultiplier: this.applyTeslaPattern(1.0, qubitIndex)
-        };
-    }
-}
-// A pool's shell rendered the way the pool pages render it (432-nodes-visualization.js): every node a lit
-// core sphere with a glow halo, coloured by height, driven by UnifiedQubitStyling each frame —
-// core brightness (1.2 + pulse·0.8 + lighting·0.4)·noise, halo opacity glow·2·pulse,
-// pulse 0.75 + 0.25·sin(1.6t + teslaPhase) — around a glowing seed with corona rings.
-function makeShellObject(p, color, color2, R, pointSize, seed = true) {
-  const nodes = hurwitzShell(p), edges = shellEdges(nodes), s = Math.sqrt(p), n = nodes.length;
-  const pos = new Float32Array(n * 3), lo = new THREE.Color(color).multiplyScalar(0.55), hi = new THREE.Color(color2);
-  const coreR = R * 0.011, group = new THREE.Group();   // small enough that the shell's structure reads clearly
-  const cores = new THREE.InstancedMesh(new THREE.SphereGeometry(coreR, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 }), n);
-  const halos = new THREE.InstancedMesh(new THREE.SphereGeometry(coreR * 1.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), n);
-  cores.frustumCulled = halos.frustumCulled = false;
-  const lpos = new Float32Array(edges.length * 3), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lpos, 3));
-  const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: new THREE.Color(color2), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));   // the nearest-neighbour edges carry the structure
-  lines.frustumCulled = false;
-  group.add(lines, halos, cores);
-  // the central seed and its corona
-  let seedMat = null; const coronas = [];
-  if (seed) {
-    seedMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color2).lerp(new THREE.Color(0xffffff), 0.6) });
-    group.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.03, 24, 16), seedMat));
-    [[0.06, 0.12, 0], [0.1, 0.06, 1.2], [0.15, 0.03, 2.5]].forEach(([r, op, ph]) => {
-      const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.BackSide });
-      group.add(new THREE.Mesh(new THREE.SphereGeometry(R * r, 24, 16), m)); coronas.push({ m, op, ph });
-    });
-  }
-  // each node's colour by family: integer quaternions in the pool colour, half-integer ones in its lighter tint
-  const intC = new THREE.Color(color), halfC = new THREE.Color(color2);
-  const base = nodes.map(nd => (nd.half ? halfC : intC).clone());
-  const styling = new UnifiedQubitStyling(), M = new THREE.Matrix4(), C = new THREE.Color(), bp = new THREE.Vector3();
-  function update(t1, t2) {
-    nodes.forEach((nd, i) => projectNode(nd.q, s, t1, t2, R, pos, i * 3));
-    for (let k = 0; k < edges.length; k++) { const i = edges[k]; lpos[k * 3] = pos[i * 3]; lpos[k * 3 + 1] = pos[i * 3 + 1]; lpos[k * 3 + 2] = pos[i * 3 + 2]; }
-    lg.attributes.position.needsUpdate = true;
-    const t = performance.now() / 1000;
-    for (let i = 0; i < n; i++) {
-      bp.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      const st = styling.calculateUnifiedStyle(i, t, (i / n) * Math.PI * 2, bp);
-      const pulse = 0.75 + 0.25 * Math.sin(t * 1.6 + st.teslaPhase);
-      M.makeTranslation(bp.x, bp.y, bp.z); cores.setMatrixAt(i, M); halos.setMatrixAt(i, M);
-      const emissive = (1.2 + pulse * 0.8 + st.lightingFactor * 0.4) * st.noiseFactor;   // 1.8 … 2.4
-      cores.setColorAt(i, C.copy(base[i]).multiplyScalar(0.55 + emissive * 0.25));
-      halos.setColorAt(i, C.copy(base[i]).multiplyScalar(st.glowIntensity * 2.0 * pulse * 0.3));   // a faint halo, so neighbours stay distinct
-    }
-    cores.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
-    if (cores.instanceColor) cores.instanceColor.needsUpdate = true;
-    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
-    if (seedMat) coronas.forEach(c => { c.m.opacity = c.op * (0.75 + 0.25 * Math.sin(t * 1.4 + c.ph)); });
-  }
-  update(0.55, 0.35);
-  return { group, update, count: n };
-}
-// In a pool's world: its shell, front and centre
-function poolSculpture(P) {
-  return (g, updates) => {
-    const sh = makeShellObject(P.prime, P.poolColor, P.poolColor2, 3.6, 0.16); sh.group.position.y = 3.0; g.add(sh.group);
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.5, 48), new THREE.MeshStandardMaterial({ color: 0x1c2130, metalness: 0.6, roughness: 0.4 })); plinth.position.y = 0.25; g.add(plinth);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 8, 96), new THREE.MeshBasicMaterial({ color: P.poolColor })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.5; g.add(ring);
-    const cap = textSprite([[`${sh.count} NODES · p = ${P.prime} · ROTATING IN 4D`, '600 30px "IBM Plex Mono", monospace', P.poolColor]], 1024, 70, 3.4); cap.position.y = 0.95; g.add(cap);
-    const hitM = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5, 16), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); hitM.position.y = 2.9; g.add(hitM);
-    const L = new THREE.PointLight(new THREE.Color(P.poolColor), 0.8, 8, 2); L.position.y = 2.8; g.add(L);
-    updates.push((dt, t) => { const m = reduceMotion ? 0.15 : 1; sh.update(0.55 + t * 0.14 * m, 0.35 + t * 0.09 * m); });
-  };
-}
 const placed = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 // In the OIDC world: a sign-in plays out between a device, the OIDC server on a Pi, and a phone
 function oidcSculpture() {
@@ -1232,7 +957,7 @@ function oidcSculpture() {
   };
 }
 
-for (const P of WING_PROJECTS) { P.sculpture = P.kind === 'pool' ? poolSculpture(P) : oidcSculpture(); P.coreTitle = P.kind === 'pool' ? `${P.name} shell` : 'Live sign-in'; }
+for (const P of WING_PROJECTS) { P.sculpture = oidcSculpture(); P.coreTitle = 'Live sign-in'; }
 
 /* ---------- Cryostat ----------
    A dilution refrigerator hangs like a gold chandelier: plates step down in
@@ -1349,8 +1074,7 @@ function floorSign(g, eyebrow, title, x, y, z, ry, w = 4.2, mark) {   // etched 
 }
 
 /* ---------- The crystal hall (the default since 2026-11-18) ----------
-   Every wall and floor is quiet crystal: a dark glassy body with a face-centred cubic lattice (the 3D cousin of the
-   Hurwitz lattice behind the entropy pools) glowing faintly deep inside it, 0.8 to 3 m past the surface along your
+   Every wall and floor is quiet crystal: a dark glassy body with a face-centred cubic lattice glowing faintly deep inside it, 0.8 to 3 m past the surface along your
    line of sight, so you look into the wall rather than at it; a Fresnel rim and one faint set of cleavage planes.
    The lobby's pillars are faceted glass. Explored on the way here and dropped: an open lattice above crystal walls,
    all-lattice walls, and the checkerboard and brick textures. */
@@ -1854,7 +1578,7 @@ for (const HERE of FLOORS) {
   p.strokeStyle = 'rgba(63,224,224,0.6)'; p.lineWidth = 3; p.strokeRect(14, 14, 740, 996);
   p.textAlign = 'left'; p.fillStyle = '#5ff0ff'; p.font = '600 26px "IBM Plex Mono", monospace'; p.fillText('QUANTUM HALL', 56, 92);
   p.fillStyle = '#f1e6cf'; p.font = '64px "Young Serif", Georgia, serif'; p.fillText('Floor guide', 56, 172);
-  const rows = [['L4', "The Builder's Office", 'About & Resume'], ['L3', 'Platform Wing', 'VAULT™ · VIPER™ · LOTUS™'],
+  const rows = [['L4', "The Builder's Office", 'About & Resume'], ['L3', 'Platform Wing', 'Quantum V^ Platform'],
     ['L2', 'Apps', 'KaizenDoku · STEADYWATCH™ HANDHELD · Recluda'], ['L1', 'Lobby', 'Quantum V^ EaaS'], ['B1', 'Cryostat Lab', 'Where the entropy starts'],
     ['B2', 'Recluda', 'Recluda Server · Recluda VPN'], ['B3', 'IT Range', 'Recluda environment · AI on real IT tickets'],
     ['B4', 'Logic Range', 'KaizenDoku environment · step-graded sudoku']];
@@ -2498,7 +2222,7 @@ const DATA_WALL_Z = [1.2, -2.05, -5.3, -8.55], DATA_WALL_CZ = (DATA_WALL_Z[0] + 
   const coarseUI = matchMedia('(pointer: coarse)').matches;   // (touchUI is defined further down)
   const WX = B1.x0 + 0.08, SW = 3.0, SH = SW * 0.625, GAP = 0.25;
   const cols = DATA_WALL_Z.slice(1), rows = [4.35, 2.3];   // left to right as you face the wall
-  const hiveC = { VAULT: '#3fe0e0', VIPER: '#ff5a4e', LOTUS: '#ffc24a' };
+  const hiveC = SEED_C;
   const ago = ms => { const s2 = Math.round(ms / 1000); return s2 < 60 ? `${s2} s ago` : `${Math.round(s2 / 60)} min ago`; };
   const head = (p, eyebrow, right, live) => {
     p.fillStyle = '#060a12'; p.fillRect(0, 0, 1024, 640);
@@ -2555,24 +2279,24 @@ const DATA_WALL_Z = [1.2, -2.05, -5.3, -8.55], DATA_WALL_CZ = (DATA_WALL_Z[0] + 
     p.fillText(fp.slice(0, 32).match(/.{1,8}/g).join(' '), 44, 472); p.fillText(fp.slice(32).match(/.{1,8}/g).join(' '), 44, 506);
     p.fillStyle = '#c9d2e3'; p.font = '22px "IBM Plex Sans", sans-serif'; p.fillText('Not reversible to key material.', 44, 570);
   });
-  // 3 · the three hives seeding the pool: where the seeds came from (top, second column, above their job IDs)
+  // 3 · the three seed runs behind the pool: where the seeds came from (top, second column, above their job IDs)
   const hives = screen(0, 0, p => {
     const a = QRNG.att;
-    head(p, 'THE THREE HIVES', a ? 'LIVE' : '', a ? null : false);
+    head(p, 'THE THREE SEED RUNS', a ? 'LIVE' : '', a ? null : false);
     if (!a) { p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif'; p.fillText('Waiting for the attestation…', 44, 150); return; }
-    const hd = ['HIVE', 'p', 'SATELLITES', 'IBM JOBS', 'SEED RUN'], xs = [44, 250, 340, 560, 740];
+    const hd = ['RUN', 'SEEDS', 'IBM JOBS', 'DATE'], xs = [44, 300, 520, 740];
     const runDate = h => { const m = /_(\d{9,})\.json$/.exec(h.seed_file || ''); return m ? new Date(+m[1] * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'; };
     hd.forEach((h, i) => small(p, h, xs[i], 120, '#8e99b0', 20));
     ['VAULT', 'VIPER', 'LOTUS'].forEach((k, i) => {
       const h = a.hives[k]; if (!h) return; const y = 190 + i * 112;
-      p.fillStyle = hiveC[k]; p.font = '600 34px "IBM Plex Mono", monospace'; p.fillText(k + '™', 44, y);
+      p.fillStyle = hiveC[k]; p.font = '600 34px "IBM Plex Mono", monospace'; p.fillText(SEED_NAME[k], 44, y);
       p.fillStyle = '#f1e6cf'; p.font = '600 30px "IBM Plex Mono", monospace';
-      p.fillText(String(h.prime), 250, y); p.fillText(String(h.satellites), 340, y); p.fillText(h.seeds_per_job != null ? String(h.total_jobs) : '—', 560, y);
+      p.fillText(String(h.satellites), 300, y); p.fillText(h.seeds_per_job != null ? String(h.total_jobs) : '—', 520, y);
       p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(runDate(h), 740, y);
-      p.fillStyle = 'rgba(63,224,224,0.14)'; p.fillRect(44, y + 22, 936, 8); p.fillStyle = hiveC[k]; p.fillRect(44, y + 22, 936 * h.satellites / 432, 8);   // satellites against LOTUS's 432
+      p.fillStyle = 'rgba(63,224,224,0.14)'; p.fillRect(44, y + 22, 936, 8); p.fillStyle = hiveC[k]; p.fillRect(44, y + 22, 936 * h.satellites / 432, 8);   // seeds against the largest run's 432
       small(p, `${h.backend} · ${h.inferred_qubits} QUBITS · ${h.seeds_per_job != null ? h.seeds_per_job + ' SEEDS PER JOB' : h.results_loaded + ' SEEDS'}`, 44, y + 60, '#8e99b0', 18);
     });
-    p.fillStyle = '#c9d2e3'; p.font = '22px "IBM Plex Sans", sans-serif'; p.fillText('Each hive is its own seed run; the pool hashes all three. Job IDs below.', 44, 590);
+    p.fillStyle = '#c9d2e3'; p.font = '22px "IBM Plex Sans", sans-serif'; p.fillText('Each run is its own set of IBM Quantum jobs; the seed hashes all three. Job IDs below.', 44, 590);
   });
   // 4 · real IBM Quantum job IDs, one highlighted at a time; tap to open it on IBM Quantum
   let jobK = 0;
@@ -2583,7 +2307,7 @@ const DATA_WALL_Z = [1.2, -2.05, -5.3, -8.55], DATA_WALL_CZ = (DATA_WALL_Z[0] + 
     if (!list.length) { p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif'; p.fillText('Waiting for the attestation…', 44, 150); return; }
     const cur = jobK % list.length;
     ['VAULT', 'VIPER', 'LOTUS'].forEach((k, ci) => {
-      const x = 44 + ci * 316; p.fillStyle = hiveC[k]; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(k + '™', x, 116);
+      const x = 44 + ci * 316; p.fillStyle = hiveC[k]; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(SEED_NAME[k], x, 116);
       list.filter(j => j[0] === k).forEach(([, id], ri) => {
         const idx = list.findIndex(j => j[1] === id), y = 162 + ri * 46, hl = idx === cur;
         if (hl) { p.fillStyle = 'rgba(0,255,102,0.16)'; p.fillRect(x - 8, y - 30, 300, 42); }
@@ -2650,7 +2374,7 @@ let MEAS_STOP = null;
   const coarseUI = matchMedia('(pointer: coarse)').matches;
   // the data wall's first column on the west wall, same size and rows as the other screens
   const WX = B1.x0 + 0.08, SW = 3.0, SH = SW * 0.625, Z = DATA_WALL_Z[0], YS = [4.35, 2.3];   // A above, B below
-  const hiveC = { VAULT: '#3fe0e0', VIPER: '#ff5a4e', LOTUS: '#ffc24a' };
+  const hiveC = SEED_C;
   const head = (p, eyebrow, right, color = '#5ff0ff') => {
     p.fillStyle = '#060a12'; p.fillRect(0, 0, 1024, 640);
     p.strokeStyle = 'rgba(63,224,224,0.6)'; p.lineWidth = 3; p.strokeRect(10, 10, 1004, 620);
@@ -2731,7 +2455,7 @@ let MEAS_STOP = null;
     ['VAULT', 'VIPER', 'LOTUS'].forEach((k, i) => {
       const y = 360 + i * 50, h = live && a.hives[k], st = MEAS.run.hives[k];
       const seeds = h ? h.results_loaded : st[0], lo = h && h.min_entropy_bits_per_seed_min != null ? Math.round(h.min_entropy_bits_per_seed_min) : st[1], full = h ? h.full_entropy_seeds : st[0];
-      p.fillStyle = hiveC[k]; p.font = '600 28px "IBM Plex Mono", monospace'; p.fillText(k + '™', 44, y);
+      p.fillStyle = hiveC[k]; p.font = '600 28px "IBM Plex Mono", monospace'; p.fillText(SEED_NAME[k], 44, y);
       p.fillStyle = '#f1e6cf'; p.font = '600 26px "IBM Plex Mono", monospace';
       p.fillText(String(seeds), 250, y); p.fillText(`${lo.toLocaleString('en-US')} bits`, 400, y); p.fillText(`${full} / ${seeds}`, 790, y);
       p.fillStyle = 'rgba(63,224,224,0.12)'; p.fillRect(400, y + 12, 340, 5); p.fillStyle = hiveC[k]; p.fillRect(400, y + 12, 340 * Math.min(1, lo / 8192), 5);   // out of 8 bits × 1,024 shots
@@ -2773,9 +2497,9 @@ const POOL_WALL = { x: 0.1, y: 2.75, w: 11.2, h: 3.5 }, POOL_RACK = { x: -6.3, z
     const jobs = ['VAULT', 'VIPER', 'LOTUS'].reduce((s2, k) => s2 + ((H[k] && H[k].total_jobs) || 0), 0);
     const W = 560, gap = 70, x0 = 70;
     const S = [
-      ['Hive seed runs', 'VAULT™, VIPER™ and LOTUS™ are measured on IBM Quantum hardware. Each measurement is a real IBM Quantum job.',
-        `p = 5 · 13 · 17 · ${jobs || 912} JOBS · ${(H.VAULT && H.VAULT.backend) || 'IBM QUANTUM'}`],
-      ['Master pool', 'The SHA-256 of the three hives\' hardware seed measurements makes a 32-byte master entropy pool.',
+      ['Seed runs', 'Seed 0, Seed 1 and Seed 2 are measured on IBM Quantum hardware. Each measurement is a real IBM Quantum job.',
+        `${jobs || 19} JOBS · ${(H.VAULT && H.VAULT.backend) || 'IBM QUANTUM'}`],
+      ['Master pool', 'The SHA-256 of the three runs\' hardware seed measurements makes a 32-byte master entropy pool.',
         a ? `FINGERPRINT ${String(a.master_fingerprint).slice(0, 16)}… · NOT REVERSIBLE TO KEY MATERIAL` : 'FINGERPRINT · SHA-256 OF THE POOL'],
       ['HKDF stream', 'Output is expanded from the master pool with HKDF-Expand, keyed by a counter that only counts up, so it never repeats, even across restarts.',
         QRNG.meta ? `COUNTER ${QRNG.meta.counter} · LIVE` : 'COUNTER · MONOTONIC'],
@@ -4692,23 +4416,13 @@ function buildWatchPodium(kiosk, p, F, loader) {
 }
 
 /* ---------- L3 · Platform Wing ----------
-   VAULT™, VIPER™ and LOTUS™ around the walls; all three pools nested in
-   the atrium, floating over the open floors below, each turning in 4D, where the entropy
-   column from B1 ends. A wall panel gives the exact math behind the three shells. */
+   The entropy column from B1 ends here, over the atrium. Until 2026-12-06 the wing held three entropy pools
+   (VAULT™, VIPER™, LOTUS™) on the walls and nested in the atrium, with a panel on their Hurwitz-lattice math; that
+   security story was retracted, and the wing is being rebuilt around randomness and data structures. */
 const L3 = FLOORS[FI.l3];
 floorSign(L3.g, 'Quantum V^ Platform', 'Platform Wing', 0, 6.3, L3.z1 - 0.06, Math.PI);
 {
-  const nest = POOLS.map((P, i) => { const o = makeShellObject(P.prime, P.color, P.color2, 0.75 + i * 0.5, 0.07 + i * 0.012, i === 0); o.group.position.set(ATRIUM.x, L3.y + 3.0, ATRIUM.z); scene.add(o.group); return o; });   // always drawn: you see it at the top of the column from any floor
-  const nl = stationLabel('THREE ENTROPY POOLS', '144 · 336 · 432'); nl.scale.multiplyScalar(0.62); nl.position.set(ATRIUM.x, 5.3, ATRIUM.z); L3.g.add(nl);
   const nLight = new THREE.PointLight(0xffe2b0, 0.6, 8, 2); nLight.position.set(ATRIUM.x, 3, ATRIUM.z); L3.g.add(nLight);
-  let nestFrame = 0;
-  buildingUpdates.push((dt, t) => {
-    // the heaviest per-frame work in the building: full rate from L2 up, every third frame from B1 and L1, where it's far overhead
-    if (player.floor < FI.l2 && nestFrame++ % 3) return;
-    const m = reduceMotion ? 0.15 : 1; nest.forEach((o, i) => o.update(0.4 + t * (0.1 + i * 0.03) * m, 0.2 + t * (0.07 - i * 0.015) * m));
-  });
-  infoPanel(L3.g, { eyebrow: 'THE MATH', title: 'Hurwitz shells', body: 'Each pool is one shell of the F4 lattice: all the Hurwitz quaternions of norm p, a prime. There are exactly 24(p + 1) of them. p = 5 gives 144, p = 13 gives 336 and p = 17 gives 432.', foot: 'VAULT™ 144 · VIPER™ 336 · LOTUS™ 432' },
-    L3.x1 - 0.06, 3.0, -8.4, -Math.PI / 2, 3.2);
 }
 
 /* B2's Recluda wall, facing the lift under the floor plaque: what Recluda Server is on the left, the install
@@ -4748,41 +4462,34 @@ function buildRecludaWall() {
   hallLinks.push({ mesh: m, url: RECLUDA_WALL.url, floor: FI.b2, stop: RECLUDA_WALL.stop });
 }
 
-/* L3's north wall, across the atrium from the lift: the platform in one wide display. LOTUS™ in the centre (its
-   432 nodes and nearest-neighbour edges, projected from 4D as on its own display), what the platform is on the
-   left, and how it works on the right: B1's five stages in plain words, plus the mixing step. Built once the fonts
-   are in; tap it to open the Quantum V^ site. */
+/* L3's north wall, across the atrium from the lift: the platform in one wide display. The seed in the centre (since
+   2026-12-06, in place of LOTUS™): one dot per seed, 912 in all, coloured by the run that measured it, what the
+   platform is on the left, and how it works on the right: B1's five stages in plain words, plus the mixing step.
+   Built once the fonts are in; tap it to open the Quantum V^ site. */
 const PLATFORM_WALL = { w: 15.0, h: 3.95, y: 3.6, url: 'https://quantumv.dev/' };
 function buildPlatformWall() {
   const F = FLOORS[FI.l3], { w, h, y } = PLATFORM_WALL, z = F.z0 + 0.08, CW = 4096, CH = Math.round(CW * h / w);
-  const c = mk(CW, CH), g = c.getContext('2d'), L = POOLS.find(P => P.id === 'lotus');
+  const c = mk(CW, CH), g = c.getContext('2d'), L = { color: '#ffc24a' };
   const bg = g.createRadialGradient(CW / 2, CH * 0.45, 60, CW / 2, CH * 0.45, CW * 0.55); bg.addColorStop(0, '#1a1406'); bg.addColorStop(0.35, '#0b0d16'); bg.addColorStop(1, '#05070b');
   g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
   g.strokeStyle = 'rgba(255,194,74,0.45)'; g.lineWidth = 4; g.strokeRect(18, 18, CW - 36, CH - 36);
-  // LOTUS™, centred
-  const nodes = hurwitzShell(L.prime), edges = shellEdges(nodes), sp = Math.sqrt(L.prime), pts = new Float32Array(nodes.length * 3);
-  nodes.forEach((n, i) => projectNode(n.q, sp, 0.55, 0.35, 1, pts, i * 3));
-  // scaled so the shell fills the space above its caption
-  const ux = i => pts[i * 3] + pts[i * 3 + 2] * 0.35, uy = i => pts[i * 3 + 1] - pts[i * 3 + 2] * 0.2;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; nodes.forEach((n, i) => { x0 = Math.min(x0, ux(i)); x1 = Math.max(x1, ux(i)); y0 = Math.min(y0, uy(i)); y1 = Math.max(y1, uy(i)); });
-  const top = 70, bottom = CH - 200, R = Math.min((bottom - top) / (y1 - y0), 1150 / (x1 - x0)), cx = CW / 2 - (x0 + x1) / 2 * R, cy = top + y1 * R;
-  const X = i => cx + ux(i) * R, Y = i => cy - uy(i) * R;
-  const hx = CW / 2, hy = (top + bottom) / 2, hr = (bottom - top) * 0.62, halo = g.createRadialGradient(hx, hy, 0, hx, hy, hr); halo.addColorStop(0, 'rgba(255,194,74,0.16)'); halo.addColorStop(1, 'rgba(255,194,74,0)');
-  g.fillStyle = halo; g.beginPath(); g.arc(hx, hy, hr, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = L.color; g.globalAlpha = 0.3; g.lineWidth = 2.2;
-  for (let k = 0; k < edges.length; k += 2) { g.beginPath(); g.moveTo(X(edges[k]), Y(edges[k])); g.lineTo(X(edges[k + 1]), Y(edges[k + 1])); g.stroke(); }
-  g.globalAlpha = 1;
-  nodes.forEach((n, i) => { g.fillStyle = n.half ? L.color2 : L.color; g.beginPath(); g.arc(X(i), Y(i), n.half ? 7 : 9.5, 0, Math.PI * 2); g.fill(); });
-  g.textAlign = 'center'; g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText('LOTUS™', cx, CH - 118);
-  g.fillStyle = L.color; g.font = '600 34px "IBM Plex Mono", monospace'; g.fillText(`p = ${L.prime} · ${nodes.length} NODES · ONE SHELL OF THE F4 LATTICE`, cx, CH - 64);
+  // the seed, centred: 912 dots in a 38 × 24 grid, in run order, each in its run's colour
+  const COLS = 38, ROWS = 24, cell = Math.min(1150 / COLS, (CH - 300) / ROWS), gx = CW / 2 - COLS * cell / 2, gy = 80;
+  const runOf = k => { let n = k; for (const s of SEED_RUNS) { if (n < s.seeds) return s; n -= s.seeds; } return SEED_RUNS[2]; };
+  for (let k = 0; k < COLS * ROWS; k++) { g.fillStyle = runOf(k).color; g.beginPath(); g.arc(gx + (k % COLS + 0.5) * cell, gy + (Math.floor(k / COLS) + 0.5) * cell, cell * 0.3, 0, Math.PI * 2); g.fill(); }
+  g.textAlign = 'center'; g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText('The seed', CW / 2, CH - 118);
+  g.font = '600 34px "IBM Plex Mono", monospace';
+  const parts = SEED_RUNS.map(s => [`${s.name.toUpperCase()} · ${s.seeds}`, s.color]).concat([['→ ONE 256-BIT SEED', '#c9d2e3']]), gap = 60;
+  let tw = parts.reduce((n, [s]) => n + g.measureText(s).width, 0) + gap * (parts.length - 1), px = CW / 2 - tw / 2; g.textAlign = 'left';
+  for (const [s, col] of parts) { g.fillStyle = col; g.fillText(s, px, CH - 64); px += g.measureText(s).width + gap; }
   // left: what the platform is
   const LX = 150, COLW = 1180; g.textAlign = 'left';
   g.fillStyle = L.color; g.fillRect(LX, 150, 90, 6);
   g.font = '600 44px "IBM Plex Mono", monospace'; g.fillText('QUANTUM V^ PLATFORM', LX, 228);
   g.fillStyle = '#f1e6cf'; g.font = '112px "Young Serif", Georgia, serif'; g.fillText('Entropy as a Service', LX, 352);
   g.fillStyle = '#c9d2e3'; g.font = '46px "IBM Plex Sans", sans-serif';
-  let ty = wrapText(g, 'Quantum-derived randomness as a service, from the Quantum V^ research. Three entropy pools, VAULT™, VIPER™ and LOTUS™, are measured on IBM Quantum hardware; the QRNG API serves bytes from the pool they seed.', LX, 450, COLW, 66);
-  wrapText(g, 'QES-256 turns them into 32-byte keys, from a generator seeded by IBM Quantum hardware runs.', LX, ty + 22, COLW, 66);
+  let ty = wrapText(g, 'Quantum-seeded randomness as a service, from the Quantum V^ research. Three seed runs on IBM Quantum hardware, Seed 0, 1 and 2, measured 912 seeds, hashed into one 256-bit seed for a standard generator.', LX, 450, COLW, 66);
+  wrapText(g, 'The QRNG API serves its output, with fresh server randomness mixed into every draw. The IBM job IDs are public.', LX, ty + 22, COLW, 66);
   // right: how the entropy flows
   const RX = CW - 150 - COLW; g.fillStyle = L.color; g.fillRect(RX, 150, 90, 6);
   g.font = '600 44px "IBM Plex Mono", monospace'; g.fillText('HOW IT WORKS', RX, 228);
@@ -4812,11 +4519,11 @@ const L4 = FLOORS[FI.l4];
 floorSign(L4.g, 'LEVEL 4', "The Builder's Office", OFFICE_DOOR_X, 4.15, L4.z1 - 0.06, Math.PI, 3.6);
 {
   // the skylight: the Hurwitz dot field from the old steady-watch.com header, on the ceiling over the atrium.
-  // A centre dot and 336 dots (VIPER™'s count) in a sunflower spiral, periwinkle at the centre to violet at
+  // A centre dot and 336 dots in a sunflower spiral, periwinkle at the centre to violet at
   // the rim; each pulses on a 2 s cycle, 0.04 s after the one before, so a wave of light ripples outward.
   // The glow fades toward the rim and is brighter on one side, as in the header.
-  // Seen from L3, up through the floor opening and past LOTUS™, it is also an eye looking down into the
-  // pools: the dot field is the iris, around a soft dark pupil that slowly breathes and narrows a little
+  // Seen from L3, up through the floor opening, it is also an eye looking down into the
+  // atrium: the dot field is the iris, around a soft dark pupil that slowly breathes and narrows a little
   // while you look up at it. Kept faint on purpose (fibres, a dark limbal rim, one catchlight).
   const IRIS_R = ATRIUM.r + 0.12, PUPIL_R = 0.62;
   const irisTex = (() => {
@@ -4954,7 +4661,7 @@ floorSign(L4.g, 'LEVEL 4', "The Builder's Office", OFFICE_DOOR_X, 4.15, L4.z1 - 
 
 /* ---------- The entropy column ----------
    A beam of light from the chip at the bottom of the cryostat in B1, up through the atrium past every
-   floor, into the three nested pools on L3, with bits (0s and 1s) rising along it. */
+   floor, up to L3, with bits (0s and 1s) rising along it. */
 const COLUMN = { y0: FLOORS[FI.b1].y + CRYO_Y - 3.39 * CRYO_S, y1: FLOORS[FI.l3].y + 3.0 };
 {
   const H = COLUMN.y1 - COLUMN.y0, mid = (COLUMN.y0 + COLUMN.y1) / 2;
@@ -5007,7 +4714,7 @@ void main() {
   });
   bitSwarm.onRespawn = i => { bBit[i] = qrngBit(); bitSwarm.g.attributes.aBit.needsUpdate = true; };
   swarms.push(bitSwarm);
-  // where the beam leaves the chip, and where it reaches the pools
+  // where the beam leaves the chip, and where it reaches L3
   const flare = (y, s) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0x9ff8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(ATRIUM.x, y, ATRIUM.z); f.scale.setScalar(s); scene.add(f); return f; };
   const fl0 = flare(COLUMN.y0, 0.9), fl1 = flare(COLUMN.y1, 1.6);
   buildingUpdates.push((dt, t) => {
@@ -5017,7 +4724,7 @@ void main() {
       s.data.forEach((d, i) => {
         d.y += d.sp * dt * m; if (d.y > 1) { d.y -= 1; d.a = Math.random() * Math.PI * 2; if (s.onRespawn) s.onRespawn(i); }
         d.a += d.spin * dt * m;
-        const r = d.r * (1 - 0.5 * Math.pow(d.y, 4));   // drawn in tighter as they reach the pools
+        const r = d.r * (1 - 0.5 * Math.pow(d.y, 4));   // drawn in tighter as they reach L3
         s.pos[i * 3] = ATRIUM.x + Math.cos(d.a) * r; s.pos[i * 3 + 1] = COLUMN.y0 + d.y * (COLUMN.y1 - COLUMN.y0); s.pos[i * 3 + 2] = ATRIUM.z + Math.sin(d.a) * r;
       });
       s.g.attributes.position.needsUpdate = true;
@@ -6198,8 +5905,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'vault', 'viper', 'lotus', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', vault: 'VAULT™', viper: 'VIPER™', lotus: 'LOTUS™', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -6251,7 +5958,7 @@ function buildMascot() {
       ['Straight ahead: Quantum V^ EaaS.', 'Walk up to a display and step inside.', plat ? plat.center : null]);
     else if (F.hello) lines.push([...F.hello, i === FI.b1 ? CRYO_STOP.center : null]);
     if (i === FI.b2) lines.push(['Watch a VPN sign-in.', 'From the VPN to the rack, up to the push relay, down to the phone, and back.', SIGNIN_STOP.center]);
-    if (i === FI.l3) lines.push(['That column of light comes from B1.', 'It ends here, in the three entropy pools.', at(ATRIUM.x, 3, ATRIUM.z)]);
+    if (i === FI.l3) lines.push(['That column of light comes from B1.', 'Its bits are real, from the QRNG API, and it ends here.', at(ATRIUM.x, 3, ATRIUM.z)]);
     if (i === FI.l2) lines.push(['Tap a phone to open the App Store.', 'Each one shows its app\'s real screenshots.', null]);
     lines.push(['Want a guided tour?', touchUI ? 'Tap ▶ Tour at the bottom.' : 'Press T, or click ▶ Tour.', null],
       ['Jump between floors.', 'The floor buttons at the bottom take you straight there.', null],
@@ -6311,7 +6018,7 @@ function hallTourStops() {
     const pt = P(id); if (!pt) continue;
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
-  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here, in three entropy pools.' });
+  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here.' });
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
   if (rcp) stops.push({ floor: FI.l4, center: rcp.center, normal: rcp.normal, standOff: 4.6, pitch: 0.06, line: 'My reception.', sub: 'My Nesting Station, my user manual, and how I work. The plate in front of my desk loads my world.' });
@@ -6376,18 +6083,6 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['m4', 'Guardrails', "Only my sources, credited, and honest when I don't know."],
       ['m5', 'My answer', 'Words, a mood, and sometimes a walk somewhere.'],
       ['portal', "That's how I think.", 'The exit display takes you back to my reception.']];
-  } else if (p.kind === 'pool') {
-    lines = [
-      [`Welcome to ${p.name}.`, `An entropy pool of ${24 * (p.prime + 1)} nodes, right in front of you.`, 'core'],
-      [`Each node is a Hurwitz quaternion of norm ${p.prime}.`, 'The big screens break the shell down.', 'hero'],
-      ['The live pool is on your right.', 'Walk up and press E to open it.', 'site'],
-      ['Want a guided tour?', 'Press T, or tap Tour.', null],
-      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
-    stops = [
-      ['core', `The ${p.name} shell`, `${24 * (p.prime + 1)} nodes, joined to their nearest neighbours, turning in 4D.`],
-      ['hero', 'The numbers', `Prime ${p.prime}, ${24 * (p.prime + 1)} nodes, and their integer and half-integer families.`],
-      ['site', 'The live pool', 'Press E to open it on the Quantum V^ site.'],
-      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.kind === 'oidc') {
     lines = [
       [`Welcome to ${p.name}.`, 'Watch a sign-in play out in front of you.', 'core'],
@@ -6801,7 +6496,7 @@ function floorStops(i) {
   for (const id of ['b3', 'b4']) if (i === FI[id]) out.push(['Replay', RANGES[id].replay], ['How it works', RANGES[id].how], ['Scores', RANGES[id].scores]);
   if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['QES-KX', KX_STOP]);
   if (i === FI.l1) out.push(['Double slit', SLIT_STOP], ['Vee', AI_LAB.stops[0]], ['Dr. Z', AI_LAB.stops[1]], ['Clu', AI_LAB.stops[2]], ['Entropy Room', ENTROPY_ROOM.stops.coins]);
-  if (i === FI.l3) out.push(['Entropy pools', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
+  if (i === FI.l3) out.push(['The column', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
   for (const pt of paintings) if (pt.floor === i && !pt.mascot) out.push([pt.kiosk ? ABOUT.promptName : pt.p.name, pt]);
   if (i === FI.l2 && RECLUDA_DEVICES.stops) out.push(['Recluda devices', { ...RECLUDA_DEVICES.stops[1], standOff: 4.0, pitch: -0.02 }]);   // all three podiums in view   // after Recluda's display
   return out;
@@ -6886,13 +6581,13 @@ let baseFov = 65;   // the hall uses 65°; the world widens it so the station ar
 const worldPanel = document.getElementById('worldPanel');
 const PLATFORM_STATIONS = [
   { id: 'quantum', title: 'IBM Quantum', text: 'The source, the key\'s bow: the seed comes from measuring qubits on IBM Quantum hardware. Every run has an IBM Quantum job ID, so anyone can check where the seed came from.' },
-  { id: 'pool', title: 'Seed pool', text: 'The first tooth: VAULT™, VIPER™ and LOTUS™, 912 seeds from 19 IBM Quantum jobs, hashed with SHA-256 into one 256-bit pool with a public fingerprint.' },
+  { id: 'pool', title: 'Seed pool', text: 'The first tooth: Seed 0, Seed 1 and Seed 2, three runs of 912 seeds from 19 IBM Quantum jobs, hashed with SHA-256 into one 256-bit pool with a public fingerprint.' },
   { id: 'pi', title: 'The generator', text: 'The second tooth, on a Raspberry Pi: an HKDF stream over the seed pool, with fresh system randomness mixed into every draw. It serves the QRNG API and the draw API.' },
   { id: 'cloudflare', title: 'The edge', text: 'The third tooth: every request to the QRNG and draw APIs, and every answer, passes through Cloudflare\'s network in front of the Raspberry Pi.' },
   { id: 'lock', title: 'The lock', text: 'The key\'s tip goes into the lock, and turning it opens two doors: what the service gives you. One seed and one generator are behind both. Tap it to turn the key again.' },
   { id: 'fair', title: 'Provably fair draws', text: 'Door 1. Locked in before you play: the fingerprint of a secret seed is shown first, your browser adds its own seed, and the result comes back with the seed so anyone can check it. Tap the screen to draw a loot drop through the live API.' },
   { id: 'api', title: 'The QRNG API', text: 'Door 2. Random bytes, integers, floats and UUIDs from the quantum-seeded generator, free and with no account. Tap the screen for a real call: 32 bytes, the way a QES-256 key is made, and a UUID.' },
-  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and the pools\' fingerprints, live from the attestation. They document where the seed came from, not each byte.' }
+  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and each run\'s fingerprint, live from the attestation. They document where the seed came from, not each byte.' }
 ];
 
 function textSprite(lines, w, h, scaleW) {
@@ -7045,17 +6740,17 @@ function buildPlatformWorld() {
     inner.updateMatrixWorld(true); chipWorld = c.group.localToWorld(new THREE.Vector3(0, c.chipY, 0));
   }, { bare: true, cy: 3.4, standOff: 6.0, pitch: 0.14 });
 
-  // tooth 1: the seed pool, VAULT, VIPER and LOTUS circling one fingerprint
+  // tooth 1: the seed pool, Seed 0, 1 and 2 circling one fingerprint
   station('pool', TEETH[0], KZ, inner => {
     const S = 0.6; inner.scale.setScalar(S); inner.position.y = 1.95 - 2.2 * S;
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
     core.position.y = 2.6; inner.add(core);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 20), new THREE.MeshBasicMaterial({ color: 0x9ff8ff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
     halo.position.y = 2.6; inner.add(halo);
-    const orbs = POOLS.map((P, i) => {
+    const orbs = SEED_RUNS.map((P, i) => {
       const g = new THREE.Group(); inner.add(g);
       g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), new THREE.MeshStandardMaterial({ color: P.color, emissive: P.color, emissiveIntensity: 0.6, roughness: 0.3 })));
-      const tag = textSprite([[P.name, '600 34px "IBM Plex Mono", monospace', P.color], [`${[144, 336, 432][i]} seeds`, '28px "IBM Plex Mono", monospace', '#c9d2e3']], 512, 120, 1.0);
+      const tag = textSprite([[P.name, '600 34px "IBM Plex Mono", monospace', P.color], [`${P.seeds} seeds`, '28px "IBM Plex Mono", monospace', '#c9d2e3']], 512, 120, 1.0);
       tag.position.y = -0.45; g.add(tag);
       const line = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.6 }));
       inner.add(line);
@@ -7063,7 +6758,7 @@ function buildPlatformWorld() {
     });
     const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
     updates.push((dt, t) => {
-      orbs.forEach(o => {   // each pool circles the core, a line feeding it
+      orbs.forEach(o => {   // each run circles the core, a line feeding it
         const a = o.a0 + (reduceMotion ? 0 : t * 0.35), x = Math.cos(a) * 1.25, z = Math.sin(a) * 0.7, y = 1.75 + 0.15 * Math.sin(t + o.a0);
         o.g.position.set(x, y, z);
         tmpA.set(x, y, z); tmpB.set(0, 2.6, 0); const mid = tmpA.clone().add(tmpB).multiplyScalar(0.5), len = tmpA.distanceTo(tmpB);
@@ -7249,7 +6944,7 @@ function buildPlatformWorld() {
   apiSt.actVerb = () => doorK < 0.95 ? 'Open' : 'Call'; apiSt.actLift = -0.6;
   aDraw();
 
-  // THE PROOF, on the left wall: the IBM Quantum jobs behind the seed, the pools' fingerprints and the one they make
+  // THE PROOF, on the left wall: the IBM Quantum jobs behind the seed, each run's fingerprint and the one they make
   const pc = mk(1400, 1000), pg = pc.getContext('2d'), ptex = new THREE.CanvasTexture(pc); ptex.anisotropy = 8;
   const pDraw = () => {
     const p = pg, mono = (t, x, y, c = '#8e99b0', px = 24) => { p.fillStyle = c; p.font = `600 ${px}px "IBM Plex Mono", monospace`; p.fillText(t, x, y); };
@@ -7260,9 +6955,9 @@ function buildPlatformWorld() {
     if (!A) { mono('LOADING THE ATTESTATION FROM API.QUANTUMV.DEV…', 56, 260, '#5b6680', 26); ptex.needsUpdate = true; return; }
     let y = 250, shown = 0, total = 0;
     for (const name of ['VAULT', 'VIPER', 'LOTUS']) {
-      const h = A.hives[name]; if (!h) continue; const P = POOLS.find(q => q.name.startsWith(name)) || { color: '#c9d2e3' };
+      const h = A.hives[name]; if (!h) continue; const P = { color: SEED_C[name] || '#c9d2e3' };
       const ids = h.job_ids || []; shown += ids.length; total += h.total_jobs || ids.length;
-      mono(`${name} · ${h.satellites} SEEDS · ${h.backend}`, 56, y, P.color, 26);
+      mono(`${SEED_NAME[name].toUpperCase()} · ${h.satellites} SEEDS · ${h.backend}`, 56, y, P.color, 26);
       mono(`SHA-256 ${String(h.hive_fingerprint).slice(0, 24)}…`, 760, y, '#8e99b0', 22);
       y += 44;
       for (let k = 0; k < ids.length; k += 3) { mono(ids.slice(k, k + 3).join('   '), 86, y, '#9fdcb8', 24); y += 36; }
@@ -7551,7 +7246,7 @@ function buildProductWorld(p) {
     });
   }
 
-  // a centrepiece for the wing worlds: the pool's shell, or a live sign-in
+  // a centrepiece for the wing worlds: a live sign-in
   if (p.sculpture) { const sgp = place(0, 3.4); p.sculpture(sgp, updates); addStation(sgp, { id: 'core', info: { title: p.coreTitle }, exhibit: true, standOff: 4.6, pitch: 0.14 }, 2.6); }
 
   // website display: a browser-style screen showing the product site; acting on it opens the real site
@@ -8352,7 +8047,7 @@ const VEE_API = 'https://vee-worker.nathaniel-a-vazquez.workers.dev/ask';   // t
 const askEl = document.getElementById('askVee'), askLive = askEl.querySelector('.ask-live'), askInput = document.getElementById('askInput'), askForm = askEl.querySelector('.ask-form');
 const askState = { history: [], busy: false };
 const askChips = askEl.querySelector('.ask-chips');
-['What is VIPER™?', 'Who built this?', 'What is the double slit?', 'What does the Quantum V^ Platform do?', 'What is KaizenDoku?', 'How do I get in touch?'].forEach(q => {
+['What are the four pillars?', 'Who built this?', 'What is the double slit?', 'What does the Quantum V^ Platform do?', 'What is KaizenDoku?', 'How do I get in touch?'].forEach(q => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', () => askSend(q)); askChips.appendChild(b);
 });
 // with the on-screen keyboard up, keep the field just above it (the visual viewport shrinks to what's left)
@@ -8373,7 +8068,7 @@ function askLiveData() {
     live: qrngLive(), counter: QRNG.meta ? Number(QRNG.meta.counter) : null, pageBytes: Math.floor(QRNG.hex.length / 2), bitsUsed: QRNG.used,
     att: a ? { hives: a.hives_loaded, satellites: a.total_satellites, entropyBits: a.total_entropy_bits, avgYield: a.avg_yield_efficiency,
       fingerprint: a.master_fingerprint, generated: String(a.generated_at || '').slice(0, 16),
-      byHive: Object.fromEntries(['VAULT', 'VIPER', 'LOTUS'].filter(k => H[k]).map(k => [k, { jobs: H[k].total_jobs, backend: H[k].backend, avgBits: H[k].avg_entropy_bits, yield: H[k].yield_efficiency }])) } : null };
+      byHive: Object.fromEntries(['VAULT', 'VIPER', 'LOTUS'].filter(k => H[k]).map(k => [SEED_NAME[k], { jobs: H[k].total_jobs, backend: H[k].backend, avgBits: H[k].avg_entropy_bits, yield: H[k].yield_efficiency }])) } : null };
 }
 // what the visitor is looking at: the station you're near in a world, or the display most in front of you on this floor
 function askLooking() {
@@ -8392,7 +8087,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'vault': case 'viper': case 'lotus': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
@@ -8414,7 +8109,7 @@ function veeDestination(id) {
     case 'blackjack': return ENTROPY_ROOM.stops.blackjack;
     case 'story': return { run: startStoryTour };
     case 'data-wall': return { exhibit: true, floor: FI.b1, center: new THREE.Vector3(FLOORS[FI.b1].x0, FLOORS[FI.b1].y + 3.3, DATA_WALL_CZ), normal: new THREE.Vector3(1, 0, 0), standOff: 6.6, pitch: 0.14 };
-    case 'pools': return wingStop;
+    case 'column': return wingStop;
     case 'platform-wall': return PLATFORM_WALL.stop || null;
     case 'recluda-wall': return RECLUDA_WALL.stop || null;
     case 'server-rack': return RACK_STOP;
@@ -8619,7 +8314,7 @@ function storyStops() {
   const S = POOL_WALL.stages, N = new THREE.Vector3(0, 0, -1), st = (i, line, sub) => ({ floor: FI.b1, center: S[i], normal: N, standOff: 2.3, pitch: 0.04, line, sub, onStop: () => { POOL_WALL.hold = i; } });
   return [
     { ...CRYO_STOP, line: 'This is where every key begins.', sub: 'Qubits cooled to about 10 mK, measured on IBM Quantum hardware.', onStop: () => { POOL_WALL.hold = -1; } },
-    st(0, '1 · Hive seed runs.', 'VAULT™, VIPER™ and LOTUS™: 912 real IBM Quantum jobs.'),
+    st(0, '1 · Seed runs.', 'Seed 0, 1 and 2: 912 seeds from real IBM Quantum jobs.'),
     st(1, '2 · The master pool.', 'Their measurements, hashed with SHA-256 into 32 bytes.'),
     st(2, '3 · The HKDF stream.', 'Expanded with a counter that never repeats, even across restarts.'),
     st(3, '4 · Served by the API.', 'Bytes, numbers or UUIDs, with an attestation of where they came from.'),
@@ -8908,7 +8603,7 @@ Promise.all([
   { const mono = makeMonogram(); ABOUT.logo = mono.toDataURL('image/png'); LOGOS[ABOUT.logo] = mono; }
   for (const P of WING_PROJECTS) {
     if (P.kind === 'oidc' && LOGOS['assets/recluda-icon.png']) { P.logo = 'assets/recluda-icon.png'; continue; }   // Recluda's own app icon
-    const c = P.kind === 'pool' ? poolArtCanvas(P.prime, P.name, P.poolColor, P.poolColor2, 512) : oidcArtCanvas(512); P.logo = c.toDataURL('image/png'); LOGOS[P.logo] = c; }
+    const c = oidcArtCanvas(512); P.logo = c.toDataURL('image/png'); LOGOS[P.logo] = c; }
   qrngRefill(); qrngAttest();   // the first draw from the live pool, and where it comes from
   buildPaintings(); buildKiosk(); buildReception(); buildAskVeeWall(); buildAppKiosks(); buildRecludaDevices(); buildAILab(); buildEntropyRoom(); buildPlatformWall(); buildRecludaWall(); buildMascot(); setFloorVis(FI.l1 - 1, FI.l1 + 1); renderLiftPanel(); camera.fov = baseFov; camera.updateProjectionMatrix();
   document.getElementById('loading').remove();
