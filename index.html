@@ -740,6 +740,20 @@ const WING_PROJECTS = [
     links: [['Quantum V^', 'https://quantumv.dev/'], ['The withdrawn paper', 'https://quantumv.dev/docs/research/RESEARCH_PAPER_ENTROPY_HASH_MAPS']],
     theme: { bg: '#1a1406', fg: '#f1e6cf', accent: '#ffc24a' }, logo: null, art: s => birthdayArtCanvas(s),
     floor: 'l3', pos: [3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the first of three spots in the wing, facing the lift
+  { id: 'flood', name: 'The Flood', kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Same keys, two hash tables: only one can be aimed at.',
+    desc: 'If anyone can compute your hash, they can choose keys that all land in one bucket, and every lookup has to walk one long chain. Hash with a secret random seed and the same keys spread like any others. Here the seed comes from the live stream, though any unpredictable source would do as well.',
+    modules: [
+      ['THE ATTACK', 'If anyone can compute your hash, they can pick keys that all land in one bucket. The table becomes one long list, and every lookup walks it.'],
+      ['WHAT IT COSTS', 'Here, 64 aimed keys make one chain of 64: a lookup takes 32.5 probes on average instead of about 2. Finding those keys takes a browser a fraction of a second.'],
+      ['THE DEFENCE', 'Hash with a secret, random seed. An attacker who can\'t predict the seed can\'t aim, so the same keys spread like any others: about 2 probes, longest chain about 5.'],
+      ['IN THE WILD', 'Hash flooding was shown in 2003 and took down many web platforms in 2011. Python, Ruby, Perl, Rust and others now randomise their hash seeds, many with SipHash.'],
+      ['WHAT THE SEED NEEDS', 'Only to be unpredictable to the attacker. Here it comes from the live stream, seeded by IBM Quantum runs, but your operating system\'s randomness would work as well.'],
+      ['THE TWO HASHES', 'Left: FNV-1a, a fast public hash. Right: a polynomial hash mod 2^31 − 1 with a secret random base, a textbook universal hash. Without the base, no one can aim keys.']],
+    stack: 'Hash flooding · universal hashing · a seed from the live QRNG',
+    links: [['Quantum V^', 'https://quantumv.dev/']],
+    theme: { bg: '#1a0808', fg: '#f1e6cf', accent: '#ff5a4e' }, logo: null, art: s => floodArtCanvas(s),
+    floor: 'l3', pos: [-3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the second of three spots in the wing, facing the lift
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -757,6 +771,7 @@ const WING_PROJECTS = [
     floor: 'b2', pos: [-7.92, 3.6, -7.4], rotY: Math.PI / 2, size: [4.2, 4.2] }];   // the west wall, seen through the glass server room (beside the rack) as you arrive
 DRAW.oidc = c => c.getContext('2d').drawImage(oidcArtCanvas(), 0, 0, c.width, c.height);
 DRAW.birthday = c => c.getContext('2d').drawImage(birthdayArtCanvas(), 0, 0, c.width, c.height);
+DRAW.flood = c => c.getContext('2d').drawImage(floodArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -1130,7 +1145,146 @@ function birthdayArtCanvas(size = 1024) {
   return c;
 }
 
-for (const P of WING_PROJECTS) { P.sculpture = P.id === 'birthday' ? birthdaySculpture(P) : oidcSculpture(); P.coreTitle = P.id === 'birthday' ? 'The table' : 'Live sign-in'; }
+/* In the Flood's world (2026-12-06): the same keys go into two hash tables of 32 buckets. The left hashes with
+   FNV-1a, a fast public hash; the right with a polynomial hash mod 2^31 − 1 whose base is secret and random, drawn
+   fresh each round from the live stream (31 bits through qrngBit(); a round drawn while it's offline says so), a
+   textbook universal hash. Rounds alternate: ordinary keys (64 random user IDs, from the browser) and attack keys
+   (64 user IDs the browser searched for, all landing in bucket 7 under FNV-1a; about 2,100 tries). After the
+   keys go in, both tables race through lookups of their own keys at the same probe rate, and the screens count
+   them. Checked offline over 2,000 rounds: ordinary keys average 1.98 probes per lookup in both tables (longest
+   chain about 5); attack keys make one chain of 64 on the left (32.5 probes) and stay at 1.99 on the right. */
+const FLOOD = { M: 32, N: 64, P: 2147483647n, TARGET: 7 };
+FLOOD.fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+FLOOD.poly = (s, a) => { let h = 0n; for (let i = 0; i < s.length; i++) h = (h * a + BigInt(s.charCodeAt(i))) % FLOOD.P; return Number(h); };
+FLOOD.attackKeys = () => {   // what an attacker does once, offline: search ordinary-looking IDs for ones FNV-1a sends to one bucket
+  const out = []; let i = 0;
+  while (out.length < FLOOD.N) { const k = 'user-' + i.toString(16).padStart(5, '0'); if (FLOOD.fnv(k) % FLOOD.M === FLOOD.TARGET) out.push(k); i++; }
+  return { keys: out, tries: i };
+};
+function floodSculpture(P) {
+  return (g, updates) => {
+    const W = 2.4, PY = 2.0, SIDES = [{ x: -1.3, col: '#ff5a4e', name: 'PUBLIC HASH', sub: 'FNV-1a: anyone can compute it' }, { x: 1.3, col: '#3fe0e0', name: 'SECRET SEED', sub: 'polynomial hash, random base' }];
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f14, metalness: 0.6, roughness: 0.35 });
+    for (const sd of SIDES) {
+      sd.c = mk(1024, 1024); sd.g = sd.c.getContext('2d'); sd.tex = new THREE.CanvasTexture(sd.c);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshBasicMaterial({ map: sd.tex })); m.position.set(sd.x, PY, 0.01); g.add(m);
+      sd.cursor = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.03), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+      sd.cursor.visible = false; g.add(sd.cursor);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.3, 2.7, 0.08), dark); back.position.set(0, PY, -0.05); g.add(back);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    for (const x of [-2.2, 2.2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), dark); leg.position.set(x, 0.6, -0.05); g.add(leg); }
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xff5a4e })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([['THE FLOOD', '600 34px "IBM Plex Mono", monospace', '#ff8a7e'], ['SAME KEYS · TWO HASH TABLES · 32 BUCKETS EACH', '26px "IBM Plex Mono", monospace', '#c9d2e3']], 1024, 130, 3.6);
+    cap.position.y = 3.75; g.add(cap);
+    const hitM = new THREE.Mesh(new THREE.BoxGeometry(5.3, 3.2, 1.1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); hitM.position.y = 1.9; g.add(hitM);
+    const L = new THREE.PointLight(0xffc8c0, 0.9, 8, 2); L.position.set(0, 2.6, 2.4); g.add(L);
+
+    const ATTACK = FLOOD.attackKeys();
+    const CX0 = 64, CW = 28, BASE = 900;   // columns: bucket b at CX0 + b·CW, chains grow upward from BASE
+    const S = { round: 0, type: 'attack', phase: 'hold', t: 0, keys: [], k: 0, a: 1n, live: null, pitch: 22, latest: '', next: 0, aim: null };
+    for (const sd of SIDES) { sd.chains = []; sd.done = 0; sd.probes = 0; sd.look = null; }
+    const bucketOf = (sd, key) => sd === SIDES[0] ? FLOOD.fnv(key) % FLOOD.M : FLOOD.poly(key, S.a) % FLOOD.M;
+    const avgProbes = sd => { const n = sd.chains.reduce((a, c) => a + c.length, 0); return n ? 1 + sd.chains.reduce((a, c) => a + c.length * (c.length - 1) / 2, 0) / n : 0; };
+    const longest = sd => Math.max(0, ...sd.chains.map(c => c.length));
+    const blockXY = (b, j) => [CX0 + b * CW + CW / 2, BASE - (j + 0.5) * S.pitch];
+    function draw(sd, i) {
+      const x = sd.g, n = S.keys.length ? S.k : 0;
+      x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1024); x.textAlign = 'left';
+      x.fillStyle = sd.col; x.font = '600 34px "IBM Plex Mono", monospace'; x.fillText(sd.name, 56, 70);
+      x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif'; x.fillText(sd.sub, 56, 112);
+      if (i === 1 && S.live !== null) { x.textAlign = 'right'; x.fillStyle = S.live ? '#6dffa8' : '#8e99b0'; x.font = '600 22px "IBM Plex Mono", monospace'; x.fillText(S.live ? 'SEED FROM THE LIVE STREAM' : 'STREAM OFFLINE · BROWSER SEED', 968, 70); x.textAlign = 'left'; }
+      x.fillStyle = S.type === 'attack' ? '#ff8a7e' : '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace';
+      x.fillText(`ROUND ${S.round} · ${S.type === 'attack' ? 'ATTACK KEYS, AIMED AT BUCKET ' + FLOOD.TARGET + ' OF THE PUBLIC HASH' : 'ORDINARY KEYS, RANDOM USER IDS'}`, 56, 162);
+      if (S.latest) { x.fillStyle = '#8e99b0'; x.font = '24px "IBM Plex Mono", monospace'; x.fillText(`${n} of ${FLOOD.N} keys · latest ${S.latest} → bucket ${bucketOf(sd, S.latest)}`, 56, 200); }
+      // the buckets: each key a block, stacked in its bucket's chain
+      x.strokeStyle = '#2a3142'; x.lineWidth = 2; x.beginPath(); x.moveTo(CX0, BASE + 4); x.lineTo(CX0 + FLOOD.M * CW, BASE + 4); x.stroke();
+      x.fillStyle = '#5b6680'; x.font = '18px "IBM Plex Mono", monospace'; x.textAlign = 'center';
+      for (let b = 0; b < FLOOD.M; b += 4) x.fillText(String(b), CX0 + b * CW + CW / 2, BASE + 30);
+      x.fillStyle = sd.col;
+      sd.chains.forEach((c, b) => c.forEach((_, j) => { const [cx, cy] = blockXY(b, j); x.fillRect(cx - CW / 2 + 3, cy - S.pitch / 2 + 1, CW - 6, Math.max(2, S.pitch - 2)); }));
+      x.textAlign = 'left';
+      // the cost, measured on this table's own chains, and the lookups it finished in the race
+      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif';
+      x.fillText(`${avgProbes(sd).toFixed(1)} probes per lookup · longest chain ${longest(sd)}`, 56, 972);
+      if (S.phase !== 'insert') { x.fillStyle = sd.col; x.font = '600 30px "IBM Plex Mono", monospace'; x.textAlign = 'right'; x.fillText(`${sd.done} LOOKUPS`, 968, 972); x.textAlign = 'left'; }
+      sd.tex.needsUpdate = true;
+    }
+    const drawAll = () => SIDES.forEach(draw);
+    function startRound(type) {
+      S.round++; S.type = type; S.phase = 'insert'; S.k = 0; S.latest = ''; S.t = 0;
+      if (type === 'attack') S.keys = ATTACK.keys.slice();
+      else { const b = new Uint8Array(FLOOD.N * 3); crypto.getRandomValues(b); S.keys = Array.from({ length: FLOOD.N }, (_, i) => 'user-' + ((b[i * 3] << 12 | b[i * 3 + 1] << 4 | b[i * 3 + 2] >> 4) >>> 0).toString(16).padStart(5, '0')); }
+      let v = 0; for (let i = 0; i < 31; i++) v = v * 2 + qrngBit();   // a fresh secret base for the right table
+      S.live = !QRNG.fallback; S.a = BigInt(v % 2147483646 + 1);
+      for (const sd of SIDES) { sd.chains = Array.from({ length: FLOOD.M }, () => []); sd.done = 0; sd.probes = 0; sd.look = null; sd.cursor.visible = false; }
+      S.pitch = 22; drawAll();
+    }
+    function look(sd) {   // look up one of the table's own keys, walking its chain one probe at a time
+      const filled = sd.chains.map((c, b) => [c, b]).filter(([c]) => c.length);
+      const r = new Uint32Array(2); crypto.getRandomValues(r);
+      const [c, b] = filled[r[0] % filled.length], j = r[1] % c.length;   // a stored key, then its place in the chain
+      sd.look = { b, j, at: 0 };
+    }
+    const toLocal = (sd, px, py) => [sd.x + (px / 1024 - 0.5) * W, PY + (0.5 - py / 1024) * W];
+    startRound('ordinary');
+    let redraw = 0;
+    updates.push((dt, t) => {
+      S.t += dt;
+      if (S.phase === 'insert') {
+        if (S.t < S.next) return; S.next = S.t + 0.25;
+        for (let r = 0; r < 2 && S.k < FLOOD.N; r++) {
+          const key = S.keys[S.k++]; S.latest = key;
+          for (const sd of SIDES) sd.chains[bucketOf(sd, key)].push(key);
+        }
+        S.pitch = Math.min(22, 640 / Math.max(8, ...SIDES.map(longest)));   // one scale for both, so the difference shows
+        if (S.k >= FLOOD.N) { S.phase = 'race'; S.t = 0; S.next = 0; }
+        drawAll(); return;
+      }
+      if (S.phase === 'race') {   // 25 probes a second each, the same for both tables
+        const steps = Math.floor(S.t * 25) - Math.floor((S.t - dt) * 25);
+        for (const sd of SIDES) {
+          for (let s = 0; s < steps; s++) {
+            if (!sd.look) look(sd);
+            sd.probes++; if (sd.look.at++ >= sd.look.j) { sd.done++; sd.look = null; }
+          }
+          if (sd.look) { const [px, py] = blockXY(sd.look.b, sd.look.at), [lx, ly] = toLocal(sd, px, py); sd.cursor.position.set(lx, ly, 0.03); sd.cursor.visible = true; }
+        }
+        if ((redraw += dt) > 0.5) { redraw = 0; drawAll(); }
+        if (S.t > 10) { S.phase = 'hold'; S.t = 0; SIDES.forEach(sd => { sd.cursor.visible = false; }); drawAll(); }
+        return;
+      }
+      if (S.phase === 'hold' && S.t > 4) startRound(S.aim || (S.type === 'attack' ? 'ordinary' : 'attack')), S.aim = null;
+    });
+    g.scale.setScalar(1.15);
+    return { info: { title: 'The tables', text: `The same keys go into both. The left uses a public hash, so attack keys, found in ${ATTACK.tries.toLocaleString()} tries, all land in one bucket; the right uses a secret random base, so they spread like any others. ${touchUI ? 'Tap' : 'Press E'} to switch between attack keys and ordinary ones.` },
+      standOff: 6.4, pitch: 0.1, actVerb: () => S.type === 'attack' ? 'Send ordinary keys' : 'Send the attack',
+      act: () => { startRound(S.type === 'attack' ? 'ordinary' : 'attack'); } };
+  };
+}
+// The Flood's portrait: two tables after an attack, one towering chain beside a flat spread (a picture, not a run)
+function floodArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024;
+  const bg = g.createRadialGradient(size / 2, size * 0.42, 40, size / 2, size * 0.42, size * 0.7); bg.addColorStop(0, '#24080a'); bg.addColorStop(1, '#05070b');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  let s = 11; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const table = (x0, col, tower) => {
+    const cw = 13 * k, ph = 9 * k, base = 760 * k;
+    for (let b = 0; b < 32; b++) {
+      const n = tower ? (b === 7 ? 64 : 0) : 1 + Math.floor(rnd() * 4);
+      g.fillStyle = col; for (let j = 0; j < n; j++) g.fillRect(x0 + b * cw + 1.5 * k, base - (j + 1) * ph + 1 * k, cw - 3 * k, ph - 2 * k);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x0, base + 4 * k, 32 * cw, 2 * k);
+  };
+  table(70 * k, '#ff5a4e', true); table(530 * k, '#3fe0e0', false);
+  g.textAlign = 'center';
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('The Flood', size / 2, size * 0.86);
+  g.fillStyle = '#ff8a7e'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('HASH FLOODING · SECRET SEEDS', size / 2, size * 0.92);
+  return c;
+}
+
+const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'] };
+for (const P of WING_PROJECTS) { const [make, title] = WING_SCULPTURES[P.id] || [oidcSculpture, 'Live sign-in']; P.sculpture = make(P); P.coreTitle = title; }
 
 /* ---------- Cryostat ----------
    A dilution refrigerator hangs like a gold chandelier: plates step down in
@@ -6078,8 +6232,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -6192,7 +6346,7 @@ function hallTourStops() {
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here.' });
-  { const pt = P('birthday'); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  for (const id of ['birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
   if (rcp) stops.push({ floor: FI.l4, center: rcp.center, normal: rcp.normal, standOff: 4.6, pitch: 0.06, line: 'My reception.', sub: 'My Nesting Station, my user manual, and how I work. The plate in front of my desk loads my world.' });
@@ -6269,6 +6423,20 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['hero', 'The platform', 'Device flow, biometric-key approval, RADIUS bridge, push relay, multi-tenant, self-hosted.'],
       ['site', 'The live demo', 'Press E to run a real device-flow sign-in.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the server room.']];
+  } else if (p.id === 'flood') {
+    lines = [
+      ['Welcome to the Flood.', 'The same keys go into two hash tables.', 'core'],
+      ['The left uses a public hash.', 'Attack keys all land in one bucket there.', 'core'],
+      ['The right uses a secret random seed.', 'The same keys spread like any others.', 'core'],
+      [touchUI ? 'Tap the tables to switch rounds.' : 'Press E at the tables to switch rounds.', 'Attack keys, or ordinary ones.', 'core'],
+      ['Want a guided tour?', 'Press T, or tap Tour.', null],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The tables', 'Same keys, same probe rate. Count the lookups each one finishes.'],
+      ['m1', 'What it costs', 'One chain of 64: 32.5 probes a lookup instead of about 2.'],
+      ['m2', 'The defence', 'A secret, random seed: no one can aim keys they can\'t predict.'],
+      ['m4', 'What the seed needs', 'Only to be unpredictable. Any good source of randomness works.'],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.id === 'birthday') {
     lines = [
       ['Welcome to the Birthday Table.', 'Random keys drop into 256 buckets, one byte each.', 'core'],
@@ -8275,7 +8443,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
