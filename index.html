@@ -763,9 +763,10 @@ const WING_PROJECTS = [
       ['TOO FAR', 'Each step turns the state toward the answer. Past the best point it turns away again: 78.1% after one step, 94.5% after two, then only 33.0% after three.'],
       ['ON REAL HARDWARE', 'ibm_kingston, 6 Dec 2026, job dcap4tsaia7s73erngc0: every marked item, 2,000 shots each, raw counts. Measured 71.8%, 83.4%, then 29.5%. With four items, 96.7% after one step.'],
       ['WHY NOT 94.5%', 'No three qubits on this chip are all wired to each other, so each step needs extra swaps: 17, 37 and 59 two-qubit gates for one, two and three steps, each adding a little error.'],
+      ['SIXTEEN ITEMS', 'A second run, 16 items, same chip. Ideal: 47.3%, 90.8%, 96.1%, then 58.2%. Measured: 36.7%, 62.0%, 59.1%, 33.1%. Each step adds about 40 two-qubit gates, so the noise moved the best point from 3 steps to 2.'],
       ['THE CATCH', 'The advantage is in oracle calls and grows only as a square root. It assumes the data is already in qubits, which no machine can do at scale yet. For eight items, a classical look-up is faster.']],
     stack: 'Grover search · Qiskit · IBM Quantum ibm_kingston · raw counts',
-    links: [['Quantum V^', 'https://quantumv.dev/'], ['The job on IBM Quantum', 'https://quantum.ibm.com/jobs/dcap4tsaia7s73erngc0']],
+    links: [['Quantum V^', 'https://quantumv.dev/'], ['The 8-item job', 'https://quantum.ibm.com/jobs/dcap4tsaia7s73erngc0'], ['The 16-item job', 'https://quantum.ibm.com/jobs/dcapjqso36ts73d4grt0']],
     theme: { bg: '#110c22', fg: '#f1e6cf', accent: '#a78bfa' }, logo: null, art: s => groverArtCanvas(s),
     floor: 'l3', pos: [-7.92, 3.1, -4], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the third of three spots in the wing, on the west wall across the atrium
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
@@ -1306,9 +1307,13 @@ function floodArtCanvas(size = 1024) {
    6 Dec 2026, every marked item, 2,000 shots per circuit, raw counts (assets/grover-ibm-kingston-2026-12-06.json,
    from SteadyWatch's grover_run.py). Measured means over the 8 items: 12.4%, 71.8%, 83.4%, 29.5%; with 4 items,
    96.7% after one step against an ideal 100%. No speed-up is claimed: the advantage is in oracle calls, it assumes
-   the data is already in qubits (QRAM, which no hardware has at scale), and for 8 items a classical look-up is faster. */
+   the data is already in qubits (QRAM, which no hardware has at scale), and for 8 items a classical look-up is faster.
+   A second job the same day (dcapjqso36ts73d4grt0) searched 16 items, 0 to 4 steps: ideal 6.25/47.3/90.8/96.1/58.2%,
+   measured 6.0/36.7/62.0/59.1/33.1%. With 39, 81, 121 and 163 two-qubit gates, 2 steps beat 3 for 13 of the 16 items
+   (by 3.0 points on average): on this chip, noise moved the best point from 3 steps to 2. It is on the chart's amber series. */
 const GROVER = { data: null, loading: false, url: 'assets/grover-ibm-kingston-2026-12-06.json' };
-GROVER.ideal = k => Math.pow(Math.sin((2 * k + 1) * Math.asin(1 / Math.sqrt(8))), 2);
+GROVER.idealN = (n, k) => Math.pow(Math.sin((2 * k + 1) * Math.asin(1 / Math.sqrt(2 ** n))), 2);
+GROVER.ideal = k => GROVER.idealN(3, k);
 function groverSculpture(P) {
   return (g, updates) => {
     const VIO = '#a78bfa', W = 2.4, PY = 2.0, AX = -1.3, HX = 1.3;
@@ -1382,22 +1387,30 @@ function groverSculpture(P) {
         if (i === m) { const iy = B - id * SC; x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(bx - 10, iy); x.lineTo(bx + bw + 10, iy); x.stroke(); x.setLineDash([]); }
       });
       x.textAlign = 'left';
-      // every marked item, every step: the measured spread against the ideal curve
-      x.fillStyle = '#8e99b0'; x.font = '600 22px "IBM Plex Mono", monospace'; x.fillText('ALL 8 ITEMS · MEASURED RANGE AND MEAN · IDEAL DASHED', 56, 610);
-      const CX0 = 140, CX1 = 940, CY0 = 640, CY1 = 880, X = s => CX0 + (CX1 - CX0) * s / 3, Y = p => CY1 - (CY1 - CY0) * p;
+      // every marked item, every step, for 8 items and for 16: the measured spread and mean against each ideal curve
+      const AMB = '#fbbf24', ser = [[3, VIO, '8 ITEMS'], [4, AMB, '16 ITEMS']].filter(([n]) => D.counts[String(n)]);
+      x.fillStyle = '#8e99b0'; x.font = '600 22px "IBM Plex Mono", monospace'; x.fillText('EVERY MARKED ITEM · MEAN AND RANGE · IDEAL DASHED', 56, 610);
+      x.textAlign = 'right'; let lx = 968; for (const [, col, name] of ser.slice().reverse()) { x.fillStyle = col; x.fillText(name, lx, 610); lx -= x.measureText(name).width + 36; } x.textAlign = 'left';
+      const CX0 = 140, CX1 = 940, CY0 = 640, CY1 = 880, X = s => CX0 + (CX1 - CX0) * s / 4, Y = p => CY1 - (CY1 - CY0) * p;
       x.strokeStyle = '#2a3142'; x.lineWidth = 2; x.beginPath(); x.moveTo(CX0, CY0); x.lineTo(CX0, CY1); x.lineTo(CX1, CY1); x.stroke();
       x.fillStyle = '#5b6680'; x.font = '20px "IBM Plex Mono", monospace'; x.textAlign = 'right'; for (const p of [0, 0.5, 1]) x.fillText(`${p * 100}%`, CX0 - 10, Y(p) + 7);
-      x.textAlign = 'center'; for (let s = 0; s <= 3; s++) x.fillText(`${s} STEP${s === 1 ? '' : 'S'}`, X(s), CY1 + 30);
-      x.setLineDash([8, 8]); x.strokeStyle = '#c9d2e3'; x.lineWidth = 2; x.beginPath(); for (let s = 0; s <= 3; s += 0.05) { s ? x.lineTo(X(s), Y(GROVER.ideal(s))) : x.moveTo(X(s), Y(GROVER.ideal(s))); } x.stroke(); x.setLineDash([]);
-      for (const r of D.summary.filter(r => r.n === 3)) {
-        x.strokeStyle = VIO; x.lineWidth = 6; x.beginPath(); x.moveTo(X(r.k), Y(r.min)); x.lineTo(X(r.k), Y(r.max)); x.stroke();
-        x.fillStyle = r.k === k ? '#ffffff' : VIO; x.beginPath(); x.arc(X(r.k), Y(r.mean), r.k === k ? 12 : 9, 0, Math.PI * 2); x.fill();
+      x.textAlign = 'center'; for (let s = 0; s <= 4; s++) x.fillText(`${s} STEP${s === 1 ? '' : 'S'}`, X(s), CY1 + 30);
+      for (const [n, col] of ser) {
+        const last = Math.max(...D.summary.filter(r => r.n === n).map(r => r.k));
+        x.setLineDash([8, 8]); x.strokeStyle = col; x.globalAlpha = 0.55; x.lineWidth = 2; x.beginPath();
+        for (let s = 0; s <= last + 1e-9; s += 0.05) { const p = GROVER.idealN(n, s); s ? x.lineTo(X(s), Y(p)) : x.moveTo(X(s), Y(p)); } x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+        for (const r of D.summary.filter(r => r.n === n)) {
+          const dx = n === 3 ? -9 : 9, cur = n === 3 && r.k === k;
+          x.strokeStyle = col; x.lineWidth = 6; x.beginPath(); x.moveTo(X(r.k) + dx, Y(r.min)); x.lineTo(X(r.k) + dx, Y(r.max)); x.stroke();
+          x.fillStyle = cur ? '#ffffff' : col; x.beginPath(); x.arc(X(r.k) + dx, Y(r.mean), cur ? 12 : 8, 0, Math.PI * 2); x.fill();
+        }
       }
       x.textAlign = 'left';
-      const two = D.summary.find(r => r.n === 2 && r.k === 1);
+      const two = D.summary.find(r => r.n === 2 && r.k === 1), s16 = D.summary.filter(r => r.n === 4);
       x.fillStyle = '#c9d2e3'; x.font = '24px "IBM Plex Sans", sans-serif';
       x.fillText(`${D.shots.toLocaleString()} shots per circuit, raw counts. 4 items, 1 step: ${(two.mean * 100).toFixed(1)}% (ideal 100%).`, 56, 960);
-      x.fillText(`Two-qubit gates on qubits ${D.qubits['3'].join(', ')}: ${D.gates['3-1']}, ${D.gates['3-2']} and ${D.gates['3-3']} for 1, 2 and 3 steps.`, 56, 996);
+      x.fillText(s16.length ? `16 items: best at 2 steps, not 3 (2 beat 3 for ${D.n4_two_beats_three} of 16 items).`
+        : `Two-qubit gates on qubits ${D.qubits['3'].join(', ')}: ${D.gates['3-1']}, ${D.gates['3-2']} and ${D.gates['3-3']} for 1, 2 and 3 steps.`, 56, 996);
       hwT.needsUpdate = true;
     }
     function load() {
@@ -6744,13 +6757,15 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['On the left, the exact amplitudes.', 'Each step: flip the marked one, then reflect about the average.', 'core'],
       ['On the right, a real quantum computer.', 'ibm_kingston, searching for the same item.', 'core'],
       ['Watch the third step.', 'Searching too long overshoots the answer.', 'core'],
-      ['The big screens say what it does not show.', 'There is no speed-up here, yet.', 'm5'],
+      ['Then sixteen items, where noise wins.', 'The best point moves from 3 steps to 2.', 'm5'],
+      ['The last screen says what it does not show.', 'There is no speed-up here, yet.', 'm6'],
       ['Ready to head back?', 'The exit display is on your left.', 'portal']];
     stops = [
       ['core', 'The search', 'Exact amplitudes on the left; ibm_kingston\'s counts on the right.'],
       ['m2', 'Too far', '78.1%, 94.5%, then 33.0%: past the best point it turns away.'],
       ['m3', 'On real hardware', 'Measured 71.8%, 83.4%, then 29.5%, raw counts.'],
-      ['m5', 'The catch', 'The data would have to be in qubits already. For eight items, a look-up is faster.'],
+      ['m5', 'Sixteen items', 'Measured best at 2 steps, not 3: each step adds about 40 two-qubit gates.'],
+      ['m6', 'The catch', 'The data would have to be in qubits already. For eight items, a look-up is faster.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.id === 'flood') {
     lines = [
