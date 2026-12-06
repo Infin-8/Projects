@@ -6928,6 +6928,16 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+/* Vee floats in front of exhibits, and her click target covers her whole figure, so she used to catch clicks meant
+   for whatever stood behind her. Since 2026-12-06 a click that only crosses her body goes on to the next thing the ray
+   hits; she still answers a click on her head, or any click with nothing behind her. */
+const veeHeadAt = new THREE.Vector3();
+function passVee(hits, v) {
+  if (!hits.length || !v || hits[0].object !== v.hitM) return hits[0];
+  const other = hits.find(h => h.object !== v.hitM); if (!other) return hits[0];
+  v.headG.getWorldPosition(veeHeadAt);
+  return ray.ray.distanceToPoint(veeHeadAt) < 0.35 * Math.max(0.6, v.scale || 1) ? hits[0] : other;
+}
 let tourTapT = 0, tourTapTimer = null;
 function clickAt(x, y) {
   if (tour) {
@@ -6939,11 +6949,11 @@ function clickAt(x, y) {
   if (mode !== 'walk' && mode !== 'auto') return;
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  if (world) { const h = ray.intersectObjects(world.hit, false)[0]; if (h) { const st = h.object.userData.station; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv); else walkTo(st); } return; }
+  if (world) { const h = passVee(ray.intersectObjects(world.hit, false), world.vee); if (h) { const st = h.object.userData.station; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv); else walkTo(st); } return; }
   const here = paintings.filter(p => p.floor === player.floor || p.mascot), links = hallLinks.filter(l => l.floor === player.floor);
   const veeHit = vee && !vee.away && vee.scale > 0.5 ? [vee.hitM] : [];
   const acts = hallActs.filter(a => a.floor === player.floor && a.mesh && a.act && (a.id === 'veeworld' || a.tap));   // the loading plate in front of her desk; the Entropy Room's exhibits
-  const hit = ray.intersectObjects([...veeHit, ...here.map(p => p.mesh), ...links.map(l => l.mesh), ...acts.map(a => a.mesh), liftCab.userData.shaft])[0];
+  const hit = passVee(ray.intersectObjects([...veeHit, ...here.map(p => p.mesh), ...links.map(l => l.mesh), ...acts.map(a => a.mesh), liftCab.userData.shaft]), vee);
   if (!hit) return;
   if (vee && hit.object === vee.hitM) { if (!openAsk()) vee.talk.next(); return; }   // tap Vee to talk, on any floor
   if (hit.object === liftCab.userData.shaft) { walkTo(liftStop()); return; }
