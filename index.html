@@ -665,13 +665,19 @@ function drawPlatform(c, img) {
   // shrink the title until it fits the right column (560 → 984, inside the frame)
   let ts = 50; do { g.font = `${ts}px "Young Serif", Georgia, serif`; } while (g.measureText('Quantum V^').width > 424 && --ts > 20);
   g.fillText('Quantum V^', 560, 150);
-  g.font = '28px "IBM Plex Mono", monospace'; g.fillStyle = '#8ea2ff'; g.fillText('ENTROPY AS A SERVICE', 562, 194);
-  g.font = '600 20px "IBM Plex Mono", monospace'; g.fillStyle = '#e6e6ff';
-  ['PROVABLY FAIR DRAWS', 'THE QRNG API', 'QES-256 KEYS', 'THE PROOF: IBM JOB IDS'].forEach((t, i) => { g.fillStyle = '#ffd36b'; g.fillText('▸', 562, 270 + i * 40); g.fillStyle = '#e6e6ff'; g.fillText(t, 590, 270 + i * 40); });
-  g.fillStyle = '#8ea2ff'; g.font = '16px "IBM Plex Mono", monospace'; g.fillText('32-byte key (illustration)', 562, 470);
-  g.fillStyle = '#e6e6ff'; g.font = '20px "IBM Plex Mono", monospace';
-  for (let i = 0; i < 4; i++) g.fillText(keyHex.slice(i * 16, i * 16 + 16).replace(/(..)/g, '$1 ').trim(), 562, 505 + i * 30);
-  g.fillStyle = '#5b6bc9'; g.font = '16px "IBM Plex Mono", monospace'; g.fillText('Randomness you can prove', 562, 660);
+  // since 2026-12-06 the display leads with the experiments; the world behind it is the randomness service they seed
+  const fit = (text, x, y, max, size, weight = '') => { let s = size; do { g.font = `${weight}${s}px "IBM Plex Mono", monospace`; } while (g.measureText(text).width > max && --s > 10); g.fillText(text, x, y); };
+  g.fillStyle = '#8ea2ff'; fit('EXPERIMENTS ON REAL QUANTUM HARDWARE', 562, 194, 422, 22);
+  g.font = '600 20px "IBM Plex Mono", monospace';
+  [['GROVER SEARCH', 'L3'], ['THE CHIP ATLAS', 'B1'], ['THE MEASUREMENT RECORD', 'B1'], ['RANDOMNESS AND DATA', 'L3']].forEach(([t, f], i) => {
+    g.fillStyle = '#ffd36b'; g.fillText('▸', 562, 262 + i * 38); g.fillStyle = '#e6e6ff'; g.fillText(t, 590, 262 + i * 38); g.fillStyle = '#8ea2ff'; g.textAlign = 'right'; g.fillText(f, 984, 262 + i * 38); g.textAlign = 'left'; });
+  g.fillStyle = '#8ea2ff'; g.font = '16px "IBM Plex Mono", monospace'; g.fillText('GROVER ON IBM_KINGSTON · BEST FOUND', 562, 448);
+  [['4 items', 96.7], ['8 items', 83.4], ['16 items', 62.0], ['32 items', 32.3]].forEach(([l, v], i) => {   // the measured results (assets/grover-ibm-kingston-2026-12-06.json)
+    const y = 470 + i * 30; g.fillStyle = '#c9d2e3'; g.font = '18px "IBM Plex Mono", monospace'; g.fillText(l, 562, y + 16);
+    g.fillStyle = 'rgba(142,162,255,0.18)'; g.fillRect(680, y + 2, 240, 18); g.fillStyle = '#a78bfa'; g.fillRect(680, y + 2, 240 * v / 100, 18);
+    g.fillStyle = '#e6e6ff'; g.textAlign = 'right'; g.fillText(v.toFixed(1) + '%', 984, y + 16); g.textAlign = 'left'; });
+  g.fillStyle = '#ffd36b'; fit('STEP INSIDE: THE RANDOMNESS SERVICE', 562, 628, 422, 20, '600 ');
+  g.fillStyle = '#5b6bc9'; fit('Provably fair draws, seeded on the same hardware', 562, 660, 422, 16);
 }
 // Wrap text to a width on a canvas; returns the y after the last line
 function wrapText(g, text, x, y, maxW, lh) {
@@ -4994,13 +5000,13 @@ function buildPlatformWall() {
   const LX = 150, COLW = 1180; g.textAlign = 'left';
   g.fillStyle = L.color; g.fillRect(LX, 150, 90, 6);
   g.font = '600 44px "IBM Plex Mono", monospace'; g.fillText('QUANTUM V^ PLATFORM', LX, 228);
-  g.fillStyle = '#f1e6cf'; g.font = '112px "Young Serif", Georgia, serif'; g.fillText('Entropy as a Service', LX, 352);
+  g.fillStyle = '#f1e6cf'; let hpx = 112; do { g.font = `${hpx}px "Young Serif", Georgia, serif`; } while (g.measureText('Real quantum hardware').width > COLW && --hpx > 60); g.fillText('Real quantum hardware', LX, 352);
   g.fillStyle = '#c9d2e3'; g.font = '46px "IBM Plex Sans", sans-serif';
-  let ty = wrapText(g, 'Quantum-seeded randomness as a service, from the Quantum V^ research. Three seed runs on IBM Quantum hardware, Seed 0, 1 and 2, measured 912 seeds, hashed into one 256-bit seed for a standard generator.', LX, 450, COLW, 66);
-  wrapText(g, 'The QRNG API serves its output, with fresh server randomness mixed into every draw. The IBM job IDs are public.', LX, ty + 22, COLW, 66);
+  let ty = wrapText(g, 'Experiments run on IBM Quantum processors and shown with their raw counts: Grover Search on this floor, the chip atlas and the measurement record in the Cryostat Lab.', LX, 450, COLW, 66);
+  wrapText(g, 'The same hardware seeded a randomness service: provably fair draws and the QRNG API, with every IBM job ID public.', LX, ty + 22, COLW, 66);
   // right: how the entropy flows
   const RX = CW - 150 - COLW; g.fillStyle = L.color; g.fillRect(RX, 150, 90, 6);
-  g.font = '600 44px "IBM Plex Mono", monospace'; g.fillText('HOW IT WORKS', RX, 228);
+  g.font = '600 44px "IBM Plex Mono", monospace'; g.fillText('THE SERVICE THEY SEED', RX, 228);
   [['Quantum coin tosses', 'IBM quantum computers measure qubits, each like a coin toss.'],
    ['One secret seed', 'All 912 results are blended into one secret 256-bit number.'],
    ['Grown into a stream', 'A standard cryptographic recipe grows it into endless numbers.'],
@@ -6623,7 +6629,7 @@ function buildMascot() {
     const F = FLOORS[i], at = (x, y, z) => new THREE.Vector3(x, F.y + y, z), lines = [];
     if (i === FI.l1) lines.push(['Welcome to the Quantum Hall.', 'Every display is a product, and every floor is a section.', null],
       ['Behind you: the double slit.', "Each photon lands at a random spot. That's where it all starts.", at(0, SLIT.y, SLIT.z)],
-      ['Straight ahead: Quantum V^ EaaS.', 'Walk up to a display and step inside.', plat ? plat.center : null]);
+      ['Straight ahead: Quantum V^.', 'Experiments on real quantum hardware. Step inside for the service they seed.', plat ? plat.center : null]);
     else if (F.hello) lines.push([...F.hello, i === FI.b1 ? CRYO_STOP.center : null]);
     if (i === FI.b2) lines.push(['Watch a VPN sign-in.', 'From the VPN to the rack, up to the push relay, down to the phone, and back.', SIGNIN_STOP.center]);
     if (i === FI.l3) lines.push(['That column of light comes from B1.', 'Its bits climb into the byte tree overhead: eight bits, one path.', at(ATRIUM.x, 4.4, ATRIUM.z)]);
@@ -6670,14 +6676,20 @@ function updateMascot(dt, t) {
   vee.tourT += dt;   // the room tour plays through once, then rests on its last line
   if (vee.tourT > 5 && vee.reveal >= vee.total && vee.tourK < vee.tour.length - 1) { vee.tourT = 0; vee.tourK++; vee.sayTour(); }
 }
-// The hall's guided tour, floor by floor: the lobby, the Cryostat Lab, Recluda's server room, the apps, the Platform Wing, the builder's office
+// The hall's guided tour: the lobby, then the experiments (the Cryostat Lab, the Platform Wing), then Recluda's floors, the apps and the builder's office
 function hallTourStops() {
   const P = id => paintings.find(p => p.p.id === id), stops = [], plat = P('platform');
   stops.push({ floor: FI.l1, center: new THREE.Vector3(BANNER.pos.x, L1.y + BANNER.pos.y, BANNER.pos.z), normal: new THREE.Vector3(0, 0, 1), standOff: 7.2, pitch: 0.24,
     line: 'This is the Quantum Hall.', sub: 'Eight floors around an atrium, with a column of light up the middle.' });
   stops.push({ ...SLIT_STOP, standOff: 5.4, line: 'The entrance: a double slit.', sub: 'Each photon lands at a random spot. That randomness is where it all starts.' });
-  if (plat) stops.push({ floor: plat.floor, center: plat.center, normal: plat.normal, standOff: 4.6, pitch: 0.18, line: plat.p.name, sub: `${plat.p.tagline}. Step inside to explore it.` });
+  if (plat) stops.push({ floor: plat.floor, center: plat.center, normal: plat.normal, standOff: 4.6, pitch: 0.18, line: 'Quantum V^.', sub: 'Experiments on real IBM quantum hardware, with their raw counts. Inside: the randomness service they seed.' });
+  // the experiments first (since 2026-12-06): the lab, then the Platform Wing; then Recluda, the ranges and the apps
   stops.push({ ...CRYO_STOP, line: 'B1 · The Cryostat Lab.', sub: 'Cooled to about 10 mK. The light rises from its chip.' });
+  if (ATLAS.stop) stops.push({ ...ATLAS.stop, line: 'The chip atlas.', sub: 'Three real IBM processors, every qubit measured: how cold it runs, how long it holds a state.' });
+  stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
+  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
+  for (const id of ['grover', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  if (PLATFORM_WALL.stop) stops.push({ ...PLATFORM_WALL.stop, line: 'Eight qubits, one byte.', sub: 'The same public shots, replayed on eight qubits. The service on the right is what that hardware seeded.' });
   stops.push({ ...RACK_STOP, standOff: 4.4, line: 'B2 · Recluda.', sub: 'The server room. Recluda Server runs on any Linux server, or a Raspberry Pi.' });
   stops.push({ ...SIGNIN_STOP, line: 'A VPN sign-in, on a loop.', sub: 'The VPN asks the rack, the push relay reaches the phone, Face ID approves.' });
   stops.push({ ...B3_REPLAY, line: 'B3 · The IT Range.', sub: 'An AI admin works a real ticket on a real Recluda server. Real logins grade it.' });
@@ -6686,8 +6698,6 @@ function hallTourStops() {
     const pt = P(id); if (!pt) continue;
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
-  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
-  for (const id of ['birthday', 'flood', 'grover']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
   if (rcp) stops.push({ floor: FI.l4, center: rcp.center, normal: rcp.normal, standOff: 4.6, pitch: 0.06, line: 'My reception.', sub: 'My Nesting Station, my user manual, and how I work. The plate in front of my desk loads my world.' });
