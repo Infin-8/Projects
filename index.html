@@ -726,6 +726,20 @@ function oidcArtCanvas(size = 1024) {
   return c;
 }
 const WING_PROJECTS = [
+  { id: 'birthday', name: 'The Birthday Table', kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Random keys, 256 buckets: how soon do two share one?',
+    desc: 'Every key is one byte from the live Quantum V^ stream, dropped into one of 256 buckets. Collisions come far sooner than intuition says: by key 20 a shared bucket is more likely than not, and the first one arrives at key 20.7 on average. Every hash table, random ID and checksum lives with this.',
+    modules: [
+      ['THE QUESTION', 'Drop random keys into 256 buckets, one at a time. How many keys until two share a bucket?'],
+      ['THE ANSWER', 'By key 20 it is more likely than not (53%). On average the first shared bucket comes at key 20.7, out of 256.'],
+      ['WHY SO SOON', 'Each new key can land on any key already there. n keys make n(n − 1)/2 pairs, so the chance grows with the square of n.'],
+      ['WHY IT MATTERS', 'Every hash table, random ID and checksum meets this. A table needs room for its keys and a plan for collisions, because they come early.'],
+      ['OUR CORRECTION', 'An earlier Quantum V^ paper sized hash tables from the keys\' entropy and got 1,048,576 slots for any number of keys. Collisions depend on how many keys you store. That paper is withdrawn.'],
+      ['THE KEYS', 'Each key is one byte from the live QRNG stream, seeded by IBM Quantum runs. The 1,000-run button uses your browser\'s randomness instead, so it doesn\'t drain the stream.']],
+    stack: 'The birthday problem · hash tables · live QRNG bytes',
+    links: [['Quantum V^', 'https://quantumv.dev/'], ['The withdrawn paper', 'https://quantumv.dev/docs/research/RESEARCH_PAPER_ENTROPY_HASH_MAPS']],
+    theme: { bg: '#1a1406', fg: '#f1e6cf', accent: '#ffc24a' }, logo: null, art: s => birthdayArtCanvas(s),
+    floor: 'l3', pos: [3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the first of three spots in the wing, facing the lift
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -742,6 +756,7 @@ const WING_PROJECTS = [
     theme: { bg: '#04161a', fg: '#e6fbf7', accent: '#2dd4bf' }, logo: null,
     floor: 'b2', pos: [-7.92, 3.6, -7.4], rotY: Math.PI / 2, size: [4.2, 4.2] }];   // the west wall, seen through the glass server room (beside the rack) as you arrive
 DRAW.oidc = c => c.getContext('2d').drawImage(oidcArtCanvas(), 0, 0, c.width, c.height);
+DRAW.birthday = c => c.getContext('2d').drawImage(birthdayArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -957,7 +972,165 @@ function oidcSculpture() {
   };
 }
 
-for (const P of WING_PROJECTS) { P.sculpture = oidcSculpture(); P.coreTitle = 'Live sign-in'; }
+/* In the Birthday Table's world (2026-12-06): random keys, one byte each, dropping into 256 buckets on a 16 × 16
+   board (the bucket is the byte's value: with random keys, any good hash does the same). A run is 48 keys; the chart
+   beside it counts keys that land in a bucket already in use against the expectation n − 256(1 − (255/256)^n), and
+   marks the first shared bucket: more likely than not by key 20 (53%), at key 20.7 on average, and missing from only
+   0.9% of 48-key runs. Keys come from the live stream through qrngBit(); a run made while it's offline says so.
+   Pressing E at the table runs 1,000 whole runs in the browser with its own randomness, so they don't drain the
+   stream. Every figure here was checked offline first, by exact sums and by simulation. */
+const BDAY = { M: 256, KEYS: 48 };
+BDAY.expect = n => n - BDAY.M * (1 - Math.pow(1 - 1 / BDAY.M, n));
+BDAY.firstMean = (() => { let e = 0, q = 1; for (let k = 0; k <= BDAY.M; k++) { e += q; q *= (BDAY.M - k) / BDAY.M; } return e; })();   // 20.73
+function birthdaySculpture(P) {
+  return (g, updates) => {
+    const AMB = '#ffc24a', W = 2.4, BX = -1.3, CX = 1.3, PY = 2.0;
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f14, metalness: 0.6, roughness: 0.35 });
+    const boardC = mk(1024, 1024), bc = boardC.getContext('2d'), boardT = new THREE.CanvasTexture(boardC);
+    const chartC = mk(1024, 1024), cc = chartC.getContext('2d'), chartT = new THREE.CanvasTexture(chartC);
+    for (const [tex, x] of [[boardT, BX], [chartT, CX]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, PY, 0.01); g.add(m);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.3, 2.7, 0.08), dark); back.position.set(0, PY, -0.05); g.add(back);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    for (const x of [-2.2, 2.2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), dark); leg.position.set(x, 0.6, -0.05); g.add(leg); }
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: AMB })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([['THE BIRTHDAY TABLE', '600 34px "IBM Plex Mono", monospace', AMB], ['256 BUCKETS · ONE BYTE PER KEY · 48 KEYS A RUN', '26px "IBM Plex Mono", monospace', '#c9d2e3']], 1024, 130, 3.6);
+    cap.position.y = 3.75; g.add(cap);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1cc })); ball.visible = false; g.add(ball);
+    ball.add(new THREE.PointLight(0xffc24a, 0.6, 1.6, 2));
+    const hitM = new THREE.Mesh(new THREE.BoxGeometry(5.3, 3.2, 1.1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); hitM.position.y = 1.9; g.add(hitM);
+    const L = new THREE.PointLight(0xffd79a, 0.9, 8, 2); L.position.set(0, 2.6, 2.4); g.add(L);
+
+    // the board: 16 × 16 buckets, the key's high hex digit picks the row and the low one the column
+    const GX = 100, GY = 100, C = 56;
+    const cellXY = b => [GX + (b & 15) * C + C / 2, GY + (b >> 4) * C + C / 2];
+    const toLocal = (px, py) => [BX + (px / 1024 - 0.5) * W, PY + (0.5 - py / 1024) * W];
+    const S = { counts: new Uint8Array(BDAY.M), keys: [], hits: 0, first: 0, firstB: -1, live: null, run: 1, hold: 0, history: [], sim: null, fall: null, next: 1.2 };
+    function drawBoard() {
+      const g2 = bc; g2.fillStyle = '#07090f'; g2.fillRect(0, 0, 1024, 1024);
+      g2.font = '600 26px "IBM Plex Mono", monospace'; g2.fillStyle = '#8e99b0'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      for (let i = 0; i < 16; i++) { g2.fillText(i.toString(16), GX + i * C + C / 2, GY - 34); g2.fillText(i.toString(16), GX - 34, GY + i * C + C / 2); }
+      const last = S.keys.length ? S.keys[S.keys.length - 1] : -1;
+      for (let b = 0; b < BDAY.M; b++) {
+        const [x, y] = cellXY(b), n = S.counts[b], x0 = x - C / 2 + 4, y0 = y - C / 2 + 4, s = C - 8;
+        if (!n) { g2.strokeStyle = 'rgba(255,194,74,0.2)'; g2.lineWidth = 2; rr(g2, x0, y0, s, s, 8); g2.stroke(); continue; }
+        g2.fillStyle = n > 1 ? '#fff1cc' : AMB; rr(g2, x0, y0, s, s, 8); g2.fill();
+        if (n > 1) { g2.strokeStyle = '#ff5a4e'; g2.lineWidth = 6; rr(g2, x0, y0, s, s, 8); g2.stroke(); }
+        g2.fillStyle = '#1a1406'; g2.font = `600 ${n > 1 ? 26 : 20}px "IBM Plex Mono", monospace`; g2.fillText(n > 1 ? '×' + n : b.toString(16).padStart(2, '0'), x, y + 1);
+        if (b === last) { g2.strokeStyle = '#ffffff'; g2.lineWidth = 3; rr(g2, x0 - 5, y0 - 5, s + 10, s + 10, 11); g2.stroke(); }
+      }
+      g2.textAlign = 'left'; g2.textBaseline = 'alphabetic';
+      boardT.needsUpdate = true;
+    }
+    function drawChart() {
+      const g2 = cc, n = S.keys.length; g2.fillStyle = '#07090f'; g2.fillRect(0, 0, 1024, 1024); g2.textAlign = 'left';
+      g2.fillStyle = '#8e99b0'; g2.font = '600 26px "IBM Plex Mono", monospace'; g2.fillText(`RUN ${S.run} · KEY ${n} OF ${BDAY.KEYS}`, 56, 70);
+      if (S.live !== null) { g2.fillStyle = S.live ? '#6dffa8' : '#8e99b0'; g2.textAlign = 'right'; g2.fillText(S.live ? 'KEYS FROM THE LIVE STREAM' : 'STREAM OFFLINE · BROWSER RANDOMNESS', 968, 70); g2.textAlign = 'left'; }
+      g2.fillStyle = '#fff1cc'; g2.font = '96px "Young Serif", Georgia, serif'; g2.fillText(String(S.hits), 56, 180);
+      const w0 = g2.measureText(String(S.hits)).width;
+      g2.fillStyle = '#d6dbe6'; g2.font = '34px "IBM Plex Sans", sans-serif'; g2.fillText(S.hits === 1 ? 'key landed in a bucket already in use' : 'keys landed in a bucket already in use', 80 + w0, 150);
+      g2.fillStyle = '#8e99b0'; g2.font = '30px "IBM Plex Sans", sans-serif'; g2.fillText(`about ${BDAY.expect(n).toFixed(1)} expected by key ${n}`, 80 + w0, 192);
+      // the plot: keys across, collisions up; the expectation dashed, this run solid
+      const X0 = 90, X1 = 980, Y0 = 250, Y1 = 600, ymax = Math.max(8, S.hits + 2), X = k => X0 + (X1 - X0) * k / BDAY.KEYS, Y = v => Y1 - (Y1 - Y0) * v / ymax;
+      g2.strokeStyle = '#2a3142'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(X0, Y0); g2.lineTo(X0, Y1); g2.lineTo(X1, Y1); g2.stroke();
+      g2.fillStyle = '#5b6680'; g2.font = '22px "IBM Plex Mono", monospace';
+      for (const k of [0, 10, 20, 30, 40, 48]) { g2.textAlign = 'center'; g2.fillText(String(k), X(k), Y1 + 30); }
+      for (let v = 0; v <= ymax; v += 2) { g2.textAlign = 'right'; g2.fillText(String(v), X0 - 12, Y(v) + 8); }
+      g2.textAlign = 'left';
+      g2.setLineDash([4, 8]); g2.strokeStyle = '#5b6680'; g2.beginPath(); g2.moveTo(X(20), Y0); g2.lineTo(X(20), Y1); g2.stroke();
+      g2.fillStyle = '#8e99b0'; g2.fillText('53% BY KEY 20', X(20) + 10, Y0 + 20);
+      g2.setLineDash([10, 10]); g2.strokeStyle = '#c9d2e3'; g2.lineWidth = 3; g2.beginPath();
+      for (let k = 0; k <= BDAY.KEYS; k++) { const px = X(k), py = Y(BDAY.expect(k)); k ? g2.lineTo(px, py) : g2.moveTo(px, py); } g2.stroke(); g2.setLineDash([]);
+      g2.strokeStyle = AMB; g2.lineWidth = 6; g2.beginPath(); g2.moveTo(X(0), Y(0)); let h = 0;
+      S.keys.forEach((b, i) => { const hit = S.hitAt[i]; g2.lineTo(X(i + 1), Y(h)); if (hit) { h++; g2.lineTo(X(i + 1), Y(h)); } }); g2.stroke();
+      if (S.first) { g2.fillStyle = '#ff5a4e'; g2.beginPath(); g2.arc(X(S.first), Y(1), 11, 0, Math.PI * 2); g2.fill();
+        g2.fillStyle = '#ffb3a8'; g2.font = '26px "IBM Plex Sans", sans-serif'; g2.fillText(`first shared bucket: key ${S.first}`, Math.min(X(S.first) + 18, 700), Y(1) - 18); }
+      g2.font = '22px "IBM Plex Mono", monospace'; g2.fillStyle = '#c9d2e3'; g2.fillText('- - expected', X1 - 380, Y1 - 16); g2.fillStyle = AMB; g2.fillText('— this run', X1 - 190, Y1 - 16);
+      // below: the first shared bucket, run by run, and the 1,000-run histogram once it has been run
+      g2.fillStyle = '#8e99b0'; g2.font = '600 24px "IBM Plex Mono", monospace'; g2.fillText('FIRST SHARED BUCKET, RUN BY RUN', 56, 690);
+      const hs = S.history.filter(v => v), avg = hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 0;
+      g2.fillStyle = '#d6dbe6'; g2.font = '26px "IBM Plex Sans", sans-serif';
+      g2.fillText(S.history.length ? `This visit: ${S.history.slice(-8).map(v => v || '—').join(', ')}${hs.length ? ` · average ${avg.toFixed(1)}` : ''} · theory ${BDAY.firstMean.toFixed(1)}` : `Theory: key ${BDAY.firstMean.toFixed(1)} on average. Watch this run.`, 56, 732);
+      if (!S.sim) {
+        g2.fillStyle = AMB; g2.font = '30px "IBM Plex Sans", sans-serif';
+        g2.fillText(touchUI ? 'Tap the table to run it 1,000 times.' : 'Press E at the table to run it 1,000 times.', 56, 820);
+        g2.fillStyle = '#8e99b0'; g2.font = '24px "IBM Plex Sans", sans-serif'; g2.fillText("Those runs use your browser's randomness, so they don't drain the live stream.", 56, 862);
+      } else {
+        const hist = new Array(61).fill(0); for (const k of S.sim) hist[Math.min(60, k)]++;
+        const top = Math.max(...hist), HX0 = 90, HX1 = 980, HY0 = 770, HY1 = 940, bw = (HX1 - HX0) / 60, mean = S.sim.reduce((a, b) => a + b, 0) / S.sim.length;
+        hist.forEach((c, k) => { if (!k) return; g2.fillStyle = AMB; const hh = (HY1 - HY0) * c / top; g2.fillRect(HX0 + (k - 1) * bw + 1, HY1 - hh, bw - 2, hh); });
+        const mx = HX0 + (mean - 1) * bw; g2.strokeStyle = '#ffffff'; g2.lineWidth = 3; g2.beginPath(); g2.moveTo(mx, HY0 - 10); g2.lineTo(mx, HY1); g2.stroke();
+        g2.fillStyle = '#5b6680'; g2.font = '20px "IBM Plex Mono", monospace'; g2.textAlign = 'center';
+        for (const k of [1, 10, 20, 30, 40, 50, 60]) g2.fillText(k === 60 ? '60+' : String(k), HX0 + (k - 0.5) * bw, HY1 + 28);
+        g2.textAlign = 'left'; g2.fillStyle = '#d6dbe6'; g2.font = '26px "IBM Plex Sans", sans-serif';
+        g2.fillText(`1,000 runs in your browser: average key ${mean.toFixed(1)}, theory ${BDAY.firstMean.toFixed(1)}`, 56, 1004);
+      }
+      chartT.needsUpdate = true;
+    }
+    S.hitAt = [];
+    function reset() { S.counts.fill(0); S.keys = []; S.hitAt = []; S.hits = 0; S.first = 0; S.live = null; S.hold = 0; }
+    function land(b) {
+      const hit = S.counts[b] > 0; S.counts[b]++; S.keys.push(b); S.hitAt.push(hit);
+      if (hit) { S.hits++; if (!S.first) S.first = S.keys.length; }
+      drawBoard(); drawChart();
+    }
+    function simulate(runs) {   // whole runs in the browser, each until its first shared bucket
+      const buf = new Uint8Array(65536), seen = new Uint8Array(BDAY.M), out = []; let bi = buf.length;
+      for (let r = 0; r < runs; r++) {
+        seen.fill(0); let k = 0;
+        for (;;) { if (bi >= buf.length) { crypto.getRandomValues(buf); bi = 0; } k++; const b = buf[bi++]; if (seen[b]) break; seen[b] = 1; }
+        out.push(k);
+      }
+      return out;
+    }
+    drawBoard(); drawChart();
+    updates.push((dt, t) => {
+      if (S.fall) {   // a key on its way down to its bucket
+        S.fall.u = Math.min(1, S.fall.u + dt / 0.4); const u = S.fall.u * S.fall.u;
+        ball.position.set(S.fall.x, S.fall.y0 + (S.fall.y1 - S.fall.y0) * u, 0.12);
+        if (S.fall.u >= 1) { ball.visible = false; const b = S.fall.b; S.fall = null; land(b); }
+        return;
+      }
+      if (t < S.next) return;
+      S.next = t + 0.6;
+      if (S.keys.length >= BDAY.KEYS) {   // a finished run stays up a few seconds, then the next begins
+        if ((S.hold += 0.6) < 4.2) return;
+        S.history.push(S.first); S.run++; reset(); drawBoard(); drawChart(); return;
+      }
+      let b = 0; for (let k = 0; k < 8; k++) b = (b << 1) | qrngBit();
+      S.live = S.live !== false && !QRNG.fallback;   // false once any key in this run came from the browser
+      const [px, py] = cellXY(b), [lx, ly] = toLocal(px, py);
+      if (reduceMotion) { land(b); return; }
+      S.fall = { b, x: lx, y0: 3.4, y1: ly, u: 0 }; ball.position.set(lx, 3.4, 0.12); ball.visible = true;
+    });
+    g.scale.setScalar(1.15);
+    return { info: { title: 'The table', text: `Each key is one byte from the live stream, dropped into its bucket. ${touchUI ? 'Tap' : 'Press E'} to run 1,000 whole runs in your browser and compare the average first shared bucket with the theory, key ${BDAY.firstMean.toFixed(1)}.` },
+      standOff: 6.4, pitch: 0.1, actVerb: () => 'Run 1,000', act: () => { S.sim = simulate(1000); drawChart(); } };
+  };
+}
+// The Birthday Table's portrait: a board with a few keys in it and one shared bucket (a picture, not a run)
+function birthdayArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024;
+  const bg = g.createRadialGradient(size / 2, size * 0.42, 40, size / 2, size * 0.42, size * 0.7); bg.addColorStop(0, '#241a08'); bg.addColorStop(1, '#05070b');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  const C = 44 * k, GX = size / 2 - 8 * C, GY = 90 * k, lit = new Map();
+  let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < 22; i++) { const b = Math.floor(rnd() * 256); lit.set(b, (lit.get(b) || 0) + 1); }
+  lit.set(0x5c, 2);
+  for (let b = 0; b < 256; b++) {
+    const x = GX + (b & 15) * C + 3 * k, y = GY + (b >> 4) * C + 3 * k, w = C - 6 * k, n = lit.get(b) || 0;
+    if (!n) { g.strokeStyle = 'rgba(255,194,74,0.22)'; g.lineWidth = 2 * k; rr(g, x, y, w, w, 6 * k); g.stroke(); continue; }
+    g.fillStyle = n > 1 ? '#fff1cc' : '#ffc24a'; rr(g, x, y, w, w, 6 * k); g.fill();
+    if (n > 1) { g.strokeStyle = '#ff5a4e'; g.lineWidth = 5 * k; rr(g, x, y, w, w, 6 * k); g.stroke(); }
+  }
+  g.textAlign = 'center';
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('The Birthday Table', size / 2, size * 0.86);
+  g.fillStyle = '#ffc24a'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('RANDOM KEYS · 256 BUCKETS', size / 2, size * 0.92);
+  return c;
+}
+
+for (const P of WING_PROJECTS) { P.sculpture = P.id === 'birthday' ? birthdaySculpture(P) : oidcSculpture(); P.coreTitle = P.id === 'birthday' ? 'The table' : 'Live sign-in'; }
 
 /* ---------- Cryostat ----------
    A dilution refrigerator hangs like a gold chandelier: plates step down in
@@ -5905,8 +6078,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -6019,6 +6192,7 @@ function hallTourStops() {
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here.' });
+  { const pt = P('birthday'); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
   if (rcp) stops.push({ floor: FI.l4, center: rcp.center, normal: rcp.normal, standOff: 4.6, pitch: 0.06, line: 'My reception.', sub: 'My Nesting Station, my user manual, and how I work. The plate in front of my desk loads my world.' });
@@ -6095,6 +6269,20 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['hero', 'The platform', 'Device flow, biometric-key approval, RADIUS bridge, push relay, multi-tenant, self-hosted.'],
       ['site', 'The live demo', 'Press E to run a real device-flow sign-in.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the server room.']];
+  } else if (p.id === 'birthday') {
+    lines = [
+      ['Welcome to the Birthday Table.', 'Random keys drop into 256 buckets, one byte each.', 'core'],
+      ['Watch for the first shared bucket.', 'By key 20 it is more likely than not.', 'core'],
+      [touchUI ? 'Tap the table to run it 1,000 times.' : 'Press E at the table to run it 1,000 times.', 'Then compare the average with the theory.', 'core'],
+      ['The big screens explain why.', 'And what we got wrong before.', 'hero'],
+      ['Want a guided tour?', 'Press T, or tap Tour.', null],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The table', 'Each key is one byte from the live stream. The chart counts shared buckets against the expectation.'],
+      ['m1', 'The answer', 'More likely than not by key 20; the first shared bucket at key 20.7 on average.'],
+      ['m2', 'Why so soon', 'n keys make n(n − 1)/2 pairs, so the chance grows with the square of n.'],
+      ['m4', 'Our correction', 'An earlier paper sized tables from key entropy. Collisions depend on how many keys you store.'],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else {
     lines = [[`Welcome to ${p.name}.`, `${p.site ? p.site.label + ' is' : 'Everything is'} straight ahead.`, 'site'],
              ['The features are up on the big screens.', 'Click one and I’ll walk you over.', 'hero']];
@@ -7247,7 +7435,7 @@ function buildProductWorld(p) {
   }
 
   // a centrepiece for the wing worlds: a live sign-in
-  if (p.sculpture) { const sgp = place(0, 3.4); p.sculpture(sgp, updates); addStation(sgp, { id: 'core', info: { title: p.coreTitle }, exhibit: true, standOff: 4.6, pitch: 0.14 }, 2.6); }
+  if (p.sculpture) { const sgp = place(0, 3.4), extra = p.sculpture(sgp, updates) || {}; addStation(sgp, { id: 'core', info: { title: p.coreTitle }, exhibit: true, standOff: 4.6, pitch: 0.14, ...extra }, 2.6); }   // a sculpture may add an action and its own card
 
   // website display: a browser-style screen showing the product site; acting on it opens the real site
   if (p.site) {
@@ -8087,7 +8275,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
@@ -8603,7 +8791,7 @@ Promise.all([
   { const mono = makeMonogram(); ABOUT.logo = mono.toDataURL('image/png'); LOGOS[ABOUT.logo] = mono; }
   for (const P of WING_PROJECTS) {
     if (P.kind === 'oidc' && LOGOS['assets/recluda-icon.png']) { P.logo = 'assets/recluda-icon.png'; continue; }   // Recluda's own app icon
-    const c = oidcArtCanvas(512); P.logo = c.toDataURL('image/png'); LOGOS[P.logo] = c; }
+    const c = P.art ? P.art(512) : oidcArtCanvas(512); P.logo = c.toDataURL('image/png'); LOGOS[P.logo] = c; }
   qrngRefill(); qrngAttest();   // the first draw from the live pool, and where it comes from
   buildPaintings(); buildKiosk(); buildReception(); buildAskVeeWall(); buildAppKiosks(); buildRecludaDevices(); buildAILab(); buildEntropyRoom(); buildPlatformWall(); buildRecludaWall(); buildMascot(); setFloorVis(FI.l1 - 1, FI.l1 + 1); renderLiftPanel(); camera.fov = baseFov; camera.updateProjectionMatrix();
   document.getElementById('loading').remove();
