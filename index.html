@@ -4901,7 +4901,7 @@ function buildWatchPodium(kiosk, p, F, loader) {
 }
 
 /* ---------- L3 · Platform Wing ----------
-   The entropy column from B1 ends here, over the atrium. Until 2026-12-06 the wing held three entropy pools
+   The entropy column from B1 ends here, over the atrium, in the byte tree (built after the column). Until 2026-12-06 the wing held three entropy pools
    (VAULT™, VIPER™, LOTUS™) on the walls and nested in the atrium, with a panel on their Hurwitz-lattice math; that
    security story was retracted, and the wing is being rebuilt around randomness and data structures. */
 const L3 = FLOORS[FI.l3];
@@ -5250,7 +5250,9 @@ void main() {
   // the 0s and 1s: each glyph is one bit from the live quantum pool, drawn as it starts up the beam
   const atlas = (() => { const c = mk(128, 64), x = c.getContext('2d'); x.fillStyle = '#fff'; x.font = '600 50px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('0', 32, 35); x.fillText('1', 96, 35); return new THREE.CanvasTexture(c); })();
   const BN = 180, bitSwarm = swarm(BN, null, 0.2, 0xffffff), bBit = new Float32Array(BN);
-  for (let i = 0; i < BN; i++) bBit[i] = qrngBit();
+  const bLive = new Uint8Array(BN);   // whether each glyph's bit came from the live stream (else the browser)
+  for (let i = 0; i < BN; i++) { bBit[i] = qrngBit(); bLive[i] = QRNG.fallback ? 0 : 1; }
+  COLUMN.arrived = [];   // bits that reached the top, for the byte tree on L3
   bitSwarm.g.setAttribute('aBit', new THREE.BufferAttribute(bBit, 1));
   const bitU = { map: { value: atlas }, uPx: { value: 800 }, uSize: { value: 0.2 } };
   bitSwarm.pts.material = new THREE.ShaderMaterial({
@@ -5261,7 +5263,10 @@ void main() {
       void main() { vec4 t = texture2D(map, vec2((gl_PointCoord.x + vBit) * 0.5, 1.0 - gl_PointCoord.y));
         gl_FragColor = vec4(mix(vec3(0.75, 0.97, 1.0), vec3(1.0, 0.886, 0.69), vBit) * t.a * 0.9, 1.0); }`
   });
-  bitSwarm.onRespawn = i => { bBit[i] = qrngBit(); bitSwarm.g.attributes.aBit.needsUpdate = true; };
+  bitSwarm.onRespawn = i => {   // the glyph reached the top: its bit goes on to the byte tree, and it starts again with a new one
+    if (COLUMN.arrived.length < 512) COLUMN.arrived.push([bBit[i], bLive[i]]);
+    bBit[i] = qrngBit(); bLive[i] = QRNG.fallback ? 0 : 1; bitSwarm.g.attributes.aBit.needsUpdate = true;
+  };
   swarms.push(bitSwarm);
   // where the beam leaves the chip, and where it reaches L3
   const flare = (y, s) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0x9ff8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(ATRIUM.x, y, ATRIUM.z); f.scale.setScalar(s); scene.add(f); return f; };
@@ -5280,6 +5285,94 @@ void main() {
     }
     bitU.uPx.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     fl0.material.opacity = 0.7 + 0.3 * Math.sin(t * 3.1); fl1.scale.setScalar(1.5 + 0.25 * Math.sin(t * 2.2) * m);
+  });
+}
+
+/* ---------- The byte tree (since 2026-12-06, in place of the three entropy pools nested over the atrium) ----------
+   Where the entropy column ends on L3, it branches into a binary tree: 8 levels, 256 leaves, one for each byte value.
+   It is fed by the column itself: every bit you see reach the top of the beam is collected (COLUMN.arrived), and each
+   eight make a byte, first bit first. The byte walks the tree, 0 to one child and 1 to the other, lighting its path
+   to its leaf, and the leaf keeps count. Leaves glow with their share of the visit's bytes, so the crown becomes a live
+   histogram of byte values that evens out as bytes arrive (a binary trie: the same 256 buckets as the Birthday
+   Table). Bits drawn while the live stream is offline come from the browser, and the label says so. Like the old
+   pools, it is drawn from every floor. */
+{
+  const LV = 8, Y0 = COLUMN.y1, DY = 0.42, R = 2.0, L3y = FLOORS[FI.l3].y;
+  const G = new THREE.Group(); G.position.set(ATRIUM.x, 0, ATRIUM.z); scene.add(G);
+  // nodes level by level: node j of level k sits on a ring, children (2j, 2j+1) next to their parent's angle
+  const node = (k, j) => { const a = (j + 0.5) / (1 << k) * Math.PI * 2, r = k ? R * Math.pow(k / LV, 0.85) : 0; return [Math.cos(a) * r, Y0 + k * DY, Math.sin(a) * r]; };
+  const idx = (k, j) => (1 << k) - 1 + j, NN = (1 << (LV + 1)) - 1;   // 511 nodes in all
+  const npos = new Float32Array(NN * 3), ncol = new Float32Array(NN * 3), heat = new Float32Array(NN);
+  const epos = [], ecol = new Float32Array((NN - 1) * 2 * 3), eheat = new Float32Array(NN - 1);
+  for (let k = 0; k <= LV; k++) for (let j = 0; j < (1 << k); j++) {
+    npos.set(node(k, j), idx(k, j) * 3);
+    if (k) { epos.push(...node(k - 1, j >> 1), ...node(k, j)); }   // the edge into node (k, j) is edge idx(k, j) − 1
+  }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(epos, 3)); eg.setAttribute('color', new THREE.BufferAttribute(ecol, 3));
+  const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  edges.frustumCulled = false; G.add(edges);
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(npos, 3)); ng.setAttribute('color', new THREE.BufferAttribute(ncol, 3));
+  const nodes = new THREE.Points(ng, new THREE.PointsMaterial({ size: 0.09, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  nodes.frustumCulled = false; G.add(nodes);
+  const packet = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xfff1cc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  packet.scale.setScalar(0.28); packet.visible = false; G.add(packet);
+  // the label over the crown: what it is and what it has counted this visit
+  const lc = mk(1024, 170), lg = lc.getContext('2d'), ltex = new THREE.CanvasTexture(lc);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthWrite: false })); label.scale.set(3.4, 3.4 * 170 / 1024, 1);
+  label.position.set(0, Y0 + LV * DY + 0.75, 0); G.add(label);
+  const S = { counts: new Uint32Array(256), n: 0, browser: 0, queue: [], bits: [], live: [], walk: null, labelAt: 0 };
+  const drawLabel = () => {
+    lg.clearRect(0, 0, 1024, 170); lg.textAlign = 'center';
+    lg.fillStyle = '#ffc24a'; lg.font = '600 40px "IBM Plex Mono", monospace'; lg.fillText('THE BYTE TREE', 512, 52);
+    lg.fillStyle = '#c9d2e3'; lg.font = '28px "IBM Plex Mono", monospace';
+    lg.fillText(S.n ? `${S.n.toLocaleString()} BYTES FROM THE COLUMN · ${(S.n / 256).toFixed(1)} PER LEAF ON AVERAGE` : 'EIGHT BITS FROM THE COLUMN MAKE ONE PATH', 512, 102);
+    lg.fillStyle = S.browser ? '#8e99b0' : '#6dffa8'; lg.font = '24px "IBM Plex Mono", monospace';
+    lg.fillText(S.browser ? `${S.browser.toLocaleString()} OF THEM FROM BROWSER BITS WHILE THE STREAM WAS OFFLINE` : '0 TO ONE SIDE, 1 TO THE OTHER · 256 LEAVES', 512, 146);
+    ltex.needsUpdate = true;
+  };
+  drawLabel();
+  const base = [0.16, 0.42, 0.5], leafLo = [0.35, 0.24, 0.06], leafHi = [1.0, 0.76, 0.29], hot = [1.0, 0.95, 0.8];
+  const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  const paint = () => {   // every node and edge: its base, the leaves by their count, anything on a recent path brighter
+    const top = Math.max(1, ...S.counts);
+    for (let i = 0; i < NN; i++) {
+      const leaf = i >= (1 << LV) - 1, c0 = leaf ? mix(leafLo, leafHi, S.counts[i - ((1 << LV) - 1)] / top) : base;
+      ncol.set(mix(c0, hot, Math.min(1, heat[i])), i * 3);
+      if (i) { const ce = mix([0.1, 0.26, 0.3], hot, Math.min(1, eheat[i - 1])); ecol.set(ce, (i - 1) * 6); ecol.set(ce, (i - 1) * 6 + 3); }
+    }
+    ng.attributes.color.needsUpdate = true; eg.attributes.color.needsUpdate = true;
+  };
+  paint();
+  let painted = 0;
+  buildingUpdates.push((dt, t) => {
+    const m = reduceMotion ? 0.15 : 1;
+    G.rotation.y += dt * 0.05 * m;
+    // collect the bits that reached the top of the beam; every eight are a byte
+    while (COLUMN.arrived.length) {
+      const [b, live] = COLUMN.arrived.shift(); S.bits.push(b); S.live.push(live);
+      if (S.bits.length === 8) {
+        const v = S.bits.reduce((x, y) => (x << 1) | y, 0), allLive = S.live.every(Boolean);
+        S.counts[v]++; S.n++; if (!allLive) S.browser++;
+        if (S.queue.length < 4) S.queue.push(v);   // the walk shows the latest few; every byte is counted
+        S.bits = []; S.live = [];
+      }
+    }
+    // walk the next byte down its path: root to leaf in about 0.8 s
+    if (!S.walk && S.queue.length) S.walk = { v: S.queue.shift(), u: 0 };
+    let dirty = false;
+    if (S.walk) {
+      const w = S.walk; w.u += dt / (reduceMotion ? 0.3 : 0.8);
+      const k = Math.min(LV, Math.floor(w.u * LV)), j = w.v >> (LV - k), f = Math.min(1, w.u * LV - k);
+      const a = node(k, j), b = k < LV ? node(k + 1, w.v >> (LV - k - 1)) : a;
+      packet.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); packet.visible = true;
+      heat[idx(k, j)] = 1; if (k) eheat[idx(k, j) - 1] = 1; dirty = true;
+      if (w.u >= 1) { S.walk = null; packet.visible = false; }
+    }
+    // cool everything that was lit, and repaint a few times a second (once a second from far floors)
+    for (let i = 0; i < NN; i++) { if (heat[i] > 0) { heat[i] = Math.max(0, heat[i] - dt * 0.8); dirty = true; } if (i && eheat[i - 1] > 0) eheat[i - 1] = Math.max(0, eheat[i - 1] - dt * 0.8); }
+    painted += dt;
+    if (dirty && painted > (player.floor >= FI.l2 ? 0.08 : 1)) { painted = 0; paint(); }
+    if (t > S.labelAt && player.floor >= FI.l2) { S.labelAt = t + 2; drawLabel(); }
   });
 }
 
@@ -6507,7 +6600,7 @@ function buildMascot() {
       ['Straight ahead: Quantum V^ EaaS.', 'Walk up to a display and step inside.', plat ? plat.center : null]);
     else if (F.hello) lines.push([...F.hello, i === FI.b1 ? CRYO_STOP.center : null]);
     if (i === FI.b2) lines.push(['Watch a VPN sign-in.', 'From the VPN to the rack, up to the push relay, down to the phone, and back.', SIGNIN_STOP.center]);
-    if (i === FI.l3) lines.push(['That column of light comes from B1.', 'Its bits are real, from the QRNG API, and it ends here.', at(ATRIUM.x, 3, ATRIUM.z)]);
+    if (i === FI.l3) lines.push(['That column of light comes from B1.', 'Its bits climb into the byte tree overhead: eight bits, one path.', at(ATRIUM.x, 4.4, ATRIUM.z)]);
     if (i === FI.l2) lines.push(['Tap a phone to open the App Store.', 'Each one shows its app\'s real screenshots.', null]);
     lines.push(['Want a guided tour?', touchUI ? 'Tap ▶ Tour at the bottom.' : 'Press T, or click ▶ Tour.', null],
       ['Jump between floors.', 'The floor buttons at the bottom take you straight there.', null],
@@ -6567,7 +6660,7 @@ function hallTourStops() {
     const pt = P(id); if (!pt) continue;
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
-  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here.' });
+  stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
   for (const id of ['birthday', 'flood', 'grover']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
@@ -7075,7 +7168,7 @@ const floorRow = document.createElement('div'), hereRow = document.createElement
 floorRow.className = 'dir-row'; hereRow.className = 'dir-row dir-here'; floorRow.setAttribute('aria-label', 'Floors'); hereRow.setAttribute('aria-label', 'On this floor');
 worldRow.className = 'dir-row'; worldRow.setAttribute('aria-label', 'This world'); worldRow.hidden = true;   // inside a world (phones held upright): back to the hall, the tour
 dir.append(floorRow, worldRow, hereRow);
-const wingStop = { exhibit: true, floor: FI.l3, center: new THREE.Vector3(ATRIUM.x, FLOORS[FI.l3].y + 2.6, ATRIUM.z), normal: new THREE.Vector3(0, 0, 1), standOff: 4.4, pitch: 0.12 };
+const wingStop = { exhibit: true, floor: FI.l3, center: new THREE.Vector3(ATRIUM.x, FLOORS[FI.l3].y + 4.4, ATRIUM.z), normal: new THREE.Vector3(0, 0, 1), standOff: 4.6, pitch: 0.32 };   // looking up at the byte tree
 [...FLOORS].reverse().forEach(F => {
   const b = document.createElement('button'); b.className = 'dir-btn floor-btn'; b.type = 'button'; b.id = 'go-' + F.id; b.dataset.floor = FI[F.id];
   b.innerHTML = `<b>${F.tag}</b><span class="fl-name"> ${esc(F.short)}</span>`; b.title = `${F.tag} · ${F.name}`; b.setAttribute('aria-label', `${F.tag} ${F.name}`);
@@ -7088,7 +7181,7 @@ function floorStops(i) {
   for (const id of ['b3', 'b4']) if (i === FI[id]) out.push(['Replay', RANGES[id].replay], ['How it works', RANGES[id].how], ['Scores', RANGES[id].scores]);
   if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['QES-KX', KX_STOP]);
   if (i === FI.l1) out.push(['Double slit', SLIT_STOP], ['Vee', AI_LAB.stops[0]], ['Dr. Z', AI_LAB.stops[1]], ['Clu', AI_LAB.stops[2]], ['Entropy Room', ENTROPY_ROOM.stops.coins]);
-  if (i === FI.l3) out.push(['The column', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
+  if (i === FI.l3) out.push(['The byte tree', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
   for (const pt of paintings) if (pt.floor === i && !pt.mascot) out.push([pt.kiosk ? ABOUT.promptName : pt.p.name, pt]);
   if (i === FI.l2 && RECLUDA_DEVICES.stops) out.push(['Recluda devices', { ...RECLUDA_DEVICES.stops[1], standOff: 4.0, pitch: -0.02 }]);   // all three podiums in view   // after Recluda's display
   return out;
