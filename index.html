@@ -5249,7 +5249,7 @@ uniform float uTime, uY0, uY1, uK; uniform vec3 uColor; varying vec3 vN, vV; var
 void main() {
   float core = pow(abs(dot(normalize(vN), normalize(vV))), 2.0);           // brightest through the middle of the beam
   float h = (vY - uY0) / (uY1 - uY0);
-  float pulse = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(vY * 1.6 - uTime * 4.0), 6.0);   // packets of light travelling up
+  float pulse = 0.8 + 0.2 * pow(0.5 + 0.5 * sin(vY * 1.6 - uTime * 3.36), 6.0);   // a soft shimmer, rising at the bits' average pace (2.1 units/s)
   float ends = smoothstep(0.0, 0.02, h) * smoothstep(1.0, 0.96, h);
   gl_FragColor = vec4(uColor * core * pulse * ends * uK, 1.0);
 }`;
@@ -5287,7 +5287,8 @@ void main() {
         gl_FragColor = vec4(mix(vec3(0.75, 0.97, 1.0), vec3(1.0, 0.886, 0.69), vBit) * t.a * 0.9, 1.0); }`
   });
   bitSwarm.onRespawn = i => {   // the glyph reached the top: its bit goes on to the byte tree, and it starts again with a new one
-    if (COLUMN.arrived.length < 512) COLUMN.arrived.push([bBit[i], bLive[i]]);
+    // with where it left the beam (last frame's position), so the byte tree can fly it into its ring
+    if (COLUMN.arrived.length < 512) COLUMN.arrived.push([bBit[i], bLive[i], bitSwarm.pos[i * 3], bitSwarm.pos[i * 3 + 2]]);
     bBit[i] = qrngBit(); bLive[i] = QRNG.fallback ? 0 : 1; bitSwarm.g.attributes.aBit.needsUpdate = true;
   };
   swarms.push(bitSwarm);
@@ -5314,9 +5315,11 @@ void main() {
 /* ---------- The byte tree (since 2026-12-06, in place of the three entropy pools nested over the atrium) ----------
    Where the entropy column ends on L3, a ring of eight lights collects its arriving bits, and the beam branches into a binary
    tree: 8 levels, 256 leaves, one for each byte value.
-   It is fed by the column itself: every bit you see reach the top of the beam is collected (COLUMN.arrived), and each
-   eight make a byte, first bit first. The byte walks the tree, 0 to one child and 1 to the other, lighting its path
-   to its leaf, and the leaf keeps count. Leaves glow with their share of the visit's bytes, so the crown becomes a live
+   It is fed by the column itself: every bit you see reach the top of the beam is collected (COLUMN.arrived) and hops
+   from where it left the beam into the next slot of the ring; each eight make a byte, first bit first. The ring flares
+   and the byte leaves the root that same moment, walking the tree, 0 to one child and 1 to the other, lighting its path
+   to its leaf, and the leaf keeps count. Several bytes can walk at once, so none waits and none is skipped (about 13
+   bits a second arrive, 1.6 bytes, and each walk takes 0.8 s). Leaves glow with their share of the visit's bytes, so the crown becomes a live
    histogram of byte values that evens out as bytes arrive (a binary trie: the same 256 buckets as the Birthday
    Table). Bits drawn while the live stream is offline come from the browser, and the label says so. Like the old
    pools, it is drawn from every floor. */
@@ -5338,13 +5341,17 @@ void main() {
   const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(npos, 3)); ng.setAttribute('color', new THREE.BufferAttribute(ncol, 3));
   const nodes = new THREE.Points(ng, new THREE.PointsMaterial({ size: 0.09, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   nodes.frustumCulled = false; G.add(nodes);
-  const packet = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xfff1cc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  packet.scale.setScalar(0.28); packet.visible = false; G.add(packet);
+  // each byte leaves the root the moment its eighth bit lands, as its own light, so several can walk at once
+  const sprite = (color, s) => { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.scale.setScalar(s); p.visible = false; G.add(p); return p; };
+  const packets = Array.from({ length: 6 }, () => sprite(0xfff1cc, 0.28));
+  // and each bit that reaches the top of the beam hops from where it left the beam into its slot of the ring
+  const flyers = Array.from({ length: 12 }, () => sprite(0xffffff, 0.14));
+  const FLY = reduceMotion ? 0.08 : 0.22, WALK = reduceMotion ? 0.3 : 0.8, wv = new THREE.Vector3();
   // the label over the crown: what it is and what it has counted this visit
   const lc = mk(1024, 170), lg = lc.getContext('2d'), ltex = new THREE.CanvasTexture(lc);
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthWrite: false })); label.scale.set(3.4, 3.4 * 170 / 1024, 1);
   label.position.set(0, Y0 + LV * DY + 0.75, 0); G.add(label);
-  const S = { counts: new Uint32Array(256), n: 0, browser: 0, queue: [], bits: [], live: [], walk: null, labelAt: 0 };
+  const S = { counts: new Uint32Array(256), n: 0, browser: 0, bits: [], live: [], flying: [], walks: [], labelAt: 0, flash: 0 };
   // at the root, a ring of eight lights collects the byte being assembled: each bit that reaches the top of the beam
   // lights the next one, bright for a 1 and faint for a 0; with the eighth, the byte leaves to walk the tree
   const ring = [];
@@ -5352,7 +5359,8 @@ void main() {
     const a = i / 8 * Math.PI * 2, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xfff1cc, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
     sp.scale.setScalar(0.16); sp.position.set(Math.cos(a) * 0.34, Y0 - 0.05, Math.sin(a) * 0.34); G.add(sp); ring.push(sp);
   }
-  const ringShow = () => ring.forEach((sp, i) => { const b = S.bits[i]; sp.material.opacity = b === undefined ? 0.08 : b ? 0.95 : 0.3; sp.material.color.set(b ? 0xfff1cc : 0x7ff0f0); });
+  const ringShow = () => ring.forEach((sp, i) => { const b = S.bits[i]; sp.material.opacity = b === undefined ? 0.08 : b ? 0.95 : 0.3; sp.material.color.set(b ? 0xfff1cc : 0x7ff0f0); sp.scale.setScalar(0.16); });
+  const slot = i => { const a = i / 8 * Math.PI * 2; return [Math.cos(a) * 0.34, Y0 - 0.05, Math.sin(a) * 0.34]; };
   const drawLabel = () => {
     lg.clearRect(0, 0, 1024, 170); lg.textAlign = 'center';
     lg.fillStyle = '#ffc24a'; lg.font = '600 40px "IBM Plex Mono", monospace'; lg.fillText('THE BYTE TREE', 512, 52);
@@ -5379,31 +5387,49 @@ void main() {
   buildingUpdates.push((dt, t) => {
     const m = reduceMotion ? 0.15 : 1;
     G.rotation.y += dt * 0.05 * m;
-    // collect the bits that reached the top of the beam; every eight are a byte
+    // a bit lands in the ring: the eighth makes a byte, which leaves the root at once to walk the tree
+    const land = (b, live) => {
+      S.bits.push(b); S.live.push(live);
+      if (S.bits.length < 8) { ringShow(); return; }
+      const v = S.bits.reduce((x, y) => (x << 1) | y, 0), allLive = S.live.every(Boolean);
+      S.counts[v]++; S.n++; if (!allLive) S.browser++;
+      const p = packets.find(q => !q.visible);
+      if (p) { p.visible = true; S.walks.push({ v, u: 0, p }); }   // six lights in flight cover any burst; every byte is counted either way
+      S.bits = []; S.live = []; ringShow(); S.flash = 0.18;
+    };
+    // collect the bits that reached the top of the beam: each flies from where it left the beam to the next free slot
     while (COLUMN.arrived.length) {
-      const [b, live] = COLUMN.arrived.shift(); S.bits.push(b); S.live.push(live); ringShow();
-      if (S.bits.length === 8) {
-        const v = S.bits.reduce((x, y) => (x << 1) | y, 0), allLive = S.live.every(Boolean);
-        S.counts[v]++; S.n++; if (!allLive) S.browser++;
-        if (S.queue.length < 4) S.queue.push(v);   // the walk shows the latest few; every byte is counted
-        S.bits = []; S.live = []; ringShow();
-      }
+      const [b, live, x, z] = COLUMN.arrived.shift();
+      const f = flyers.find(q => !q.visible);
+      if (!f || x === undefined || player.floor < FI.l2) { land(b, live); continue; }   // out of sight or no light free: it lands at once
+      G.worldToLocal(wv.set(x, COLUMN.y1, z));
+      f.visible = true; f.material.color.set(b ? 0xffe2b0 : 0xbff7ff); f.material.opacity = 0.95;
+      S.flying.push({ b, live, f, from: [wv.x, wv.y, wv.z], to: slot((S.bits.length + S.flying.length) % 8), u: 0 });
     }
-    // walk the next byte down its path: root to leaf in about 0.8 s
-    if (!S.walk && S.queue.length) S.walk = { v: S.queue.shift(), u: 0 };
+    for (let i = 0; i < S.flying.length; i++) {   // all fly for the same time, so they land in the order they arrived
+      const fl = S.flying[i]; fl.u += dt / FLY;
+      const u = Math.min(1, fl.u), e = u * u * (3 - 2 * u), lift = Math.sin(u * Math.PI) * 0.12;
+      fl.f.position.set(fl.from[0] + (fl.to[0] - fl.from[0]) * e, fl.from[1] + (fl.to[1] - fl.from[1]) * e + lift, fl.from[2] + (fl.to[2] - fl.from[2]) * e);
+      if (fl.u >= 1) { fl.f.visible = false; S.flying.splice(i--, 1); land(fl.b, fl.live); }
+    }
+    // the ring flares as a byte leaves it
+    if (S.flash > 0) { S.flash = Math.max(0, S.flash - dt); const s = 0.16 + S.flash * 0.9; ring.forEach(sp => { sp.scale.setScalar(s); if (S.flash > 0.08) sp.material.opacity = Math.max(sp.material.opacity, 0.6); }); if (!S.flash) ringShow(); }
+    // walk each byte down its path: root to leaf in about 0.8 s, 0 to one child and 1 to the other
     let dirty = false;
-    if (S.walk) {
-      const w = S.walk; w.u += dt / (reduceMotion ? 0.3 : 0.8);
+    for (let i = 0; i < S.walks.length; i++) {
+      const w = S.walks[i]; w.u += dt / WALK;
       const k = Math.min(LV, Math.floor(w.u * LV)), j = w.v >> (LV - k), f = Math.min(1, w.u * LV - k);
       const a = node(k, j), b = k < LV ? node(k + 1, w.v >> (LV - k - 1)) : a;
-      packet.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); packet.visible = true;
-      heat[idx(k, j)] = 1; if (k) eheat[idx(k, j) - 1] = 1; dirty = true;
-      if (w.u >= 1) { S.walk = null; packet.visible = false; }
+      w.p.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+      heat[idx(k, j)] = 1; if (k) eheat[idx(k, j) - 1] = 1;
+      if (k < LV && f > 0.5) { heat[idx(k + 1, w.v >> (LV - k - 1))] = Math.max(heat[idx(k + 1, w.v >> (LV - k - 1))], (f - 0.5) * 2); eheat[idx(k + 1, w.v >> (LV - k - 1)) - 1] = 1; }   // the edge ahead lights as the light runs along it
+      dirty = true;
+      if (w.u >= 1) { w.p.visible = false; S.walks.splice(i--, 1); }
     }
-    // cool everything that was lit, and repaint a few times a second (once a second from far floors)
+    // cool everything that was lit; repaint every frame on L3, where the light and its path must stay together, else less often
     for (let i = 0; i < NN; i++) { if (heat[i] > 0) { heat[i] = Math.max(0, heat[i] - dt * 0.8); dirty = true; } if (i && eheat[i - 1] > 0) eheat[i - 1] = Math.max(0, eheat[i - 1] - dt * 0.8); }
     painted += dt;
-    if (dirty && painted > (player.floor >= FI.l2 ? 0.08 : 1)) { painted = 0; paint(); }
+    if (dirty && painted > (player.floor === FI.l3 ? 0 : player.floor >= FI.l2 ? 0.08 : 1)) { painted = 0; paint(); }
     if (t > S.labelAt && player.floor >= FI.l2) { S.labelAt = t + 2; drawLabel(); }
   });
 }
