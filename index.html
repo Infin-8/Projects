@@ -4947,26 +4947,32 @@ function buildRecludaWall() {
   hallLinks.push({ mesh: m, url: RECLUDA_WALL.url, floor: FI.b2, stop: RECLUDA_WALL.stop });
 }
 
-/* L3's north wall, across the atrium from the lift: the platform in one wide display. The seed in the centre (since
-   2026-12-06, in place of LOTUS™): one dot per seed, 912 in all, coloured by the run that measured it, what the
+/* L3's north wall, across the atrium from the lift: the platform in one wide display. In the centre (since 2026-12-06,
+   in place of LOTUS™), an 8-qubit register in 3D replaying the 1,024 real shots of B1's public display job; what the
    platform is on the left, and how it works on the right: B1's five stages in plain words, plus the mixing step.
    Built once the fonts are in; tap it to open the Quantum V^ site. */
 const PLATFORM_WALL = { w: 15.0, h: 3.95, y: 3.6, url: 'https://quantumv.dev/' };
 function buildPlatformWall() {
   const F = FLOORS[FI.l3], { w, h, y } = PLATFORM_WALL, z = F.z0 + 0.08, CW = 4096, CH = Math.round(CW * h / w);
   const c = mk(CW, CH), g = c.getContext('2d'), L = { color: '#ffc24a' };
+  const REG = { x0: -1.96, dx: 0.56, y: 4.15, r: 0.2, z: 0.4 };   // the register, in wall metres: first sphere's x, spacing, height, radius, stand-off
   const bg = g.createRadialGradient(CW / 2, CH * 0.45, 60, CW / 2, CH * 0.45, CW * 0.55); bg.addColorStop(0, '#1a1406'); bg.addColorStop(0.35, '#0b0d16'); bg.addColorStop(1, '#05070b');
   g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
   g.strokeStyle = 'rgba(255,194,74,0.45)'; g.lineWidth = 4; g.strokeRect(18, 18, CW - 36, CH - 36);
-  // the seed, centred: 912 dots in a 38 × 24 grid, in run order, each in its run's colour
-  const COLS = 38, ROWS = 24, cell = Math.min(1150 / COLS, (CH - 300) / ROWS), gx = CW / 2 - COLS * cell / 2, gy = 80;
-  const runOf = k => { let n = k; for (const s of SEED_RUNS) { if (n < s.seeds) return s; n -= s.seeds; } return SEED_RUNS[2]; };
-  for (let k = 0; k < COLS * ROWS; k++) { g.fillStyle = runOf(k).color; g.beginPath(); g.arc(gx + (k % COLS + 0.5) * cell, gy + (Math.floor(k / COLS) + 0.5) * cell, cell * 0.3, 0, Math.PI * 2); g.fill(); }
-  g.textAlign = 'center'; g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText('The seed', CW / 2, CH - 118);
-  g.font = '600 34px "IBM Plex Mono", monospace';
-  const parts = SEED_RUNS.map(s => [`${s.name.toUpperCase()} · ${s.seeds}`, s.color]).concat([['→ ONE 256-BIT SEED', '#c9d2e3']]), gap = 60;
-  let tw = parts.reduce((n, [s]) => n + g.measureText(s).width, 0) + gap * (parts.length - 1), px = CW / 2 - tw / 2; g.textAlign = 'left';
-  for (const [s, col] of parts) { g.fillStyle = col; g.fillText(s, px, CH - 64); px += g.measureText(s).width + gap; }
+  // the centre: an 8-qubit register stands out from the wall in 3D (built below); the wall carries its labels,
+  // each qubit's real share of 1s across the job, and the caption
+  const regX = i => CW / 2 + (REG.x0 + i * REG.dx) / w * CW, regY = yy => (h / 2 - (yy - y)) / h * CH;   // wall metres → canvas pixels
+  const halo = g.createRadialGradient(CW / 2, regY(REG.y), 40, CW / 2, regY(REG.y), 900); halo.addColorStop(0, 'rgba(255,194,74,0.10)'); halo.addColorStop(1, 'rgba(255,194,74,0)');
+  g.fillStyle = halo; g.fillRect(CW / 2 - 900, 0, 1800, CH);
+  g.textAlign = 'center';
+  for (let i = 0; i < 8; i++) {
+    const q = 7 - i, share = MEAS.ones[q];
+    g.fillStyle = '#c9d2e3'; g.font = '600 34px "IBM Plex Mono", monospace'; g.fillText('q' + q, regX(i), regY(REG.y - REG.r - 0.42));
+    g.fillStyle = share < 0.4 ? '#ffc24a' : '#8e99b0'; g.font = '28px "IBM Plex Mono", monospace'; g.fillText(`${Math.round(share * 100)}% 1s`, regX(i), regY(REG.y - REG.r - 0.56));
+  }
+  g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText('Eight qubits, one byte', CW / 2, CH - 118);
+  g.fillStyle = L.color; g.font = '600 32px "IBM Plex Mono", monospace'; g.fillText(`REPLAYING ${MEAS.shots.length.toLocaleString()} REAL SHOTS FROM ${MEAS.backend.toUpperCase()} · NEVER USED FOR KEYS`, CW / 2, CH - 64);
+  g.textAlign = 'left';
   // left: what the platform is
   const LX = 150, COLW = 1180; g.textAlign = 'left';
   g.fillStyle = L.color; g.fillRect(LX, 150, 90, 6);
@@ -4993,6 +4999,64 @@ function buildPlatformWall() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(0, y, z + 0.04); F.g.add(m);
   const ft = 0.16;   // a crystal frame, like the paintings'
   crystalFrame(F.g, w, h, ft, 0.12, 0, y, z + 0.06);
+  /* The register: eight Bloch spheres standing off the wall, q7 on the left as the bits are written. Each cycle replays
+     one real shot of job MEAS.job: reset to |0⟩ (arrow up), H tips every arrow onto the equator (even odds), then the
+     measurement snaps each to 0 (up) or 1 (down) exactly as that qubit read out in the shot. The job's circuit was H on
+     every qubit, a CNOT chain, then measure; on these states the CNOT chain changes nothing, so each qubit really does
+     sit on its own equator before it is measured. */
+  {
+    const G = new THREE.Group(); G.position.set(0, 0, z + REG.z); F.g.add(G);
+    const AMB = 0xffc24a, glass = new THREE.MeshBasicMaterial({ color: 0x9fb4ff, transparent: true, opacity: 0.07, depthWrite: false });
+    const Q = [];
+    for (let i = 0; i < 8; i++) {
+      const x = REG.x0 + i * REG.dx, yy = REG.y;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(REG.r, 32, 20), glass); ball.position.set(x, yy, 0); G.add(ball);
+      const eq = new THREE.Mesh(new THREE.TorusGeometry(REG.r, 0.004, 6, 48), new THREE.MeshBasicMaterial({ color: 0x5ff0ff, transparent: true, opacity: 0.45 })); eq.rotation.x = Math.PI / 2; eq.position.set(x, yy, 0); G.add(eq);
+      const mer = new THREE.Mesh(new THREE.TorusGeometry(REG.r, 0.003, 6, 48), new THREE.MeshBasicMaterial({ color: 0x5ff0ff, transparent: true, opacity: 0.2 })); mer.position.set(x, yy, 0); G.add(mer);
+      const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, REG.r * 2.3, 6), new THREE.MeshBasicMaterial({ color: 0x8e99b0, transparent: true, opacity: 0.5 })); axis.position.set(x, yy, 0); G.add(axis);
+      const am = new THREE.MeshBasicMaterial({ color: AMB });
+      const arrow = new THREE.Group(); arrow.position.set(x, yy, 0); G.add(arrow);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, REG.r * 0.78, 8), am); shaft.position.y = REG.r * 0.39; arrow.add(shaft);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 14), am); head.position.y = REG.r * 0.78 + 0.035; arrow.add(head);
+      const tipM = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), tipM); tip.position.y = REG.r; arrow.add(tip);   // a glow, not a light: lights cost every surface in the hall
+      Q.push({ arrow, tipM, from: 0, to: 0, q: 7 - i });
+    }
+    for (const [txt, yy] of [['|0⟩', REG.y + REG.r + 0.1], ['|1⟩', REG.y - REG.r - 0.1]]) {
+      const sp = textSprite([[txt, '44px "IBM Plex Mono", monospace', '#c9d2e3']], 128, 64, 0.24); sp.position.set(REG.x0 - REG.r - 0.2, yy, 0); G.add(sp);
+    }
+    // the readout under the spheres: the shot and phase on top, each qubit's bit right under it
+    const RW = 4.4, rc = mk(2048, 220), rp = rc.getContext('2d'), rtex = new THREE.CanvasTexture(rc);
+    const read = new THREE.Mesh(new THREE.PlaneGeometry(RW, RW * 220 / 2048), new THREE.MeshBasicMaterial({ map: rtex, transparent: true, depthWrite: false }));
+    read.position.set(0, 2.78, 0.02); G.add(read);
+    const PHASES = [['RESET TO |0⟩', 0.7], ['H GATE · EVERY QUBIT ONTO ITS EQUATOR · EVEN ODDS', 0.9], ['SUPERPOSITION', 0.7], ['MEASURED', 0.25], ['MEASURED', 1.8]];
+    let shot = 0, ph = 0, pt = 0;
+    const bitOf = qq => (MEAS.shots[shot] >> qq.q) & 1;
+    const drawRead = () => {
+      const v = MEAS.shots[shot], done = ph >= 3;
+      rp.clearRect(0, 0, 2048, 220); rp.fillStyle = 'rgba(8,10,18,0.78)'; rr(rp, 0, 0, 2048, 220, 24); rp.fill();
+      rp.textAlign = 'center'; rp.font = '600 40px "IBM Plex Mono", monospace'; rp.fillStyle = '#c9d2e3';
+      rp.fillText(`SHOT ${shot + 1} OF ${MEAS.shots.length.toLocaleString()} · ${PHASES[ph][0]}${done ? ` · ${v.toString(2).padStart(8, '0')} = 0x${v.toString(16).padStart(2, '0')}` : ''}`, 1024, 62);
+      rp.font = '600 92px "IBM Plex Mono", monospace';
+      Q.forEach((qq, i) => { const px = 1024 + (REG.x0 + i * REG.dx) / RW * 2048, b = bitOf(qq); rp.fillStyle = done ? (b ? '#ffe9b0' : '#8e99b0') : '#3a4256'; rp.fillText(done ? String(b) : '·', px, 175); });
+      rtex.needsUpdate = true;
+    };
+    const target = (p, qq) => p === 0 ? 0 : p < 3 ? -Math.PI / 2 : (bitOf(qq) ? -Math.PI : 0);   // rotation about the wall's normal: 0 up, −π/2 the equator, −π down
+    const begin = p => { ph = p; pt = 0; for (const qq of Q) { qq.from = qq.arrow.rotation.z; qq.to = target(p, qq); } drawRead(); };
+    begin(0);
+    buildingUpdates.push((dt, tt) => {
+      if (!F.g.visible) return;
+      pt += dt; const dur = PHASES[ph][1], u = reduceMotion ? 1 : Math.min(1, pt / dur), e = u * u * (3 - 2 * u);
+      for (const qq of Q) {
+        qq.arrow.rotation.z = qq.from + (qq.to - qq.from) * e;
+        qq.tipM.opacity = ph === 2 ? 0.35 + 0.25 * Math.sin(tt * 6 + qq.q) : ph >= 3 && bitOf(qq) ? 0.8 : 0;
+      }
+      if (pt >= dur) {
+        if (ph < PHASES.length - 1) begin(ph + 1);
+        else { shot = (shot + 1) % MEAS.shots.length; begin(0); }
+      }
+    });
+  }
   PLATFORM_WALL.stop = { exhibit: true, floor: FI.l3, center: new THREE.Vector3(0, F.y + y, z), normal: new THREE.Vector3(0, 0, 1), standOff: 3.9, pitch: 0.3 };   // between the wall and the atrium railing, looking up at it
   hallLinks.push({ mesh: m, url: PLATFORM_WALL.url, floor: FI.l3, stop: PLATFORM_WALL.stop });
 }
