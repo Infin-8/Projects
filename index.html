@@ -754,6 +754,20 @@ const WING_PROJECTS = [
     links: [['Quantum V^', 'https://quantumv.dev/']],
     theme: { bg: '#1a0808', fg: '#f1e6cf', accent: '#ff5a4e' }, logo: null, art: s => floodArtCanvas(s),
     floor: 'l3', pos: [-3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the second of three spots in the wing, facing the lift
+  { id: 'grover', name: 'Grover Search', kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Finding one item in eight, on a real quantum computer.',
+    desc: 'Grover search finds a marked item in an unsorted list by turning amplitudes, not by checking items one at a time. Here it searches eight items, first exactly in your browser, then as measured on ibm_kingston on 6 December 2026, for every possible marked item. It also shows what goes wrong when you search too long, and why this is not yet a faster way to find anything.',
+    modules: [
+      ['THE SEARCH', 'Eight items, one marked, no order to use. A classical search checks them one at a time, about half of them on average. Grover needs about (π/4)√N steps: 2 for eight items.'],
+      ['ONE STEP', 'The oracle flips the sign of the marked item\'s amplitude. The diffuser reflects every amplitude about their average, so the flipped one grows and the rest shrink.'],
+      ['TOO FAR', 'Each step turns the state toward the answer. Past the best point it turns away again: 78.1% after one step, 94.5% after two, then only 33.0% after three.'],
+      ['ON REAL HARDWARE', 'ibm_kingston, 6 Dec 2026, job dcap4tsaia7s73erngc0: every marked item, 2,000 shots each, raw counts. Measured 71.8%, 83.4%, then 29.5%. With four items, 96.7% after one step.'],
+      ['WHY NOT 94.5%', 'No three qubits on this chip are all wired to each other, so each step needs extra swaps: 17, 37 and 59 two-qubit gates for one, two and three steps, each adding a little error.'],
+      ['THE CATCH', 'The advantage is in oracle calls and grows only as a square root. It assumes the data is already in qubits, which no machine can do at scale yet. For eight items, a classical look-up is faster.']],
+    stack: 'Grover search · Qiskit · IBM Quantum ibm_kingston · raw counts',
+    links: [['Quantum V^', 'https://quantumv.dev/'], ['The job on IBM Quantum', 'https://quantum.ibm.com/jobs/dcap4tsaia7s73erngc0']],
+    theme: { bg: '#110c22', fg: '#f1e6cf', accent: '#a78bfa' }, logo: null, art: s => groverArtCanvas(s),
+    floor: 'l3', pos: [-7.92, 3.1, -4], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the third of three spots in the wing, on the west wall across the atrium
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -772,6 +786,7 @@ const WING_PROJECTS = [
 DRAW.oidc = c => c.getContext('2d').drawImage(oidcArtCanvas(), 0, 0, c.width, c.height);
 DRAW.birthday = c => c.getContext('2d').drawImage(birthdayArtCanvas(), 0, 0, c.width, c.height);
 DRAW.flood = c => c.getContext('2d').drawImage(floodArtCanvas(), 0, 0, c.width, c.height);
+DRAW.grover = c => c.getContext('2d').drawImage(groverArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -866,7 +881,7 @@ const FLOORS = [
     annex: { x0: -17, x1: -8, z0: 0.6, z1: 9.9, h: 6, door: { z: 5.25, w: 2.4, h: 3.4 } },   // the AI Workers room, through a doorway in the west wall,
     annexE: { x0: 8, x1: 40, z0: -1.4, z1: 11.4, h: 6, door: { z: 5.0, w: 2.4, h: 3.4 } } },   // and across the lobby, the Entropy Room, through the east wall (on the light path to the lift, z 5)
   { id: 'l2', short: 'Apps', tag: 'L2', name: 'Apps', y: 10, h: 8, x0: -8, x1: 8, z0: -11, z1: 7, lightsZ: [3, -6], look: [0, 6.9, 0.06], hello: ['L2 · Apps.', 'KaizenDoku, STEADYWATCH™ HANDHELD and Recluda, all on the App Store.'] },
-  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Where the column of light from the lab ends.'] },
+  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table, the Flood and Grover Search.'] },
   { id: 'l4', short: 'Office', tag: 'L4', name: "Builder's Office", y: 26, h: 6, x0: -8, x1: 8, z0: -8, z1: 4, lightsZ: [-2], look: [0, 3.86, 0.05], hello: ["L4 · The builder's office.", 'Step through the glass door for the Resume.'] }];
 const FI = Object.fromEntries(FLOORS.map((F, i) => [F.id, i]));
 // L4's south wall, as you face it: Vee's Nesting Station and reception, her user manual and 'How Vee works' in one
@@ -1283,7 +1298,150 @@ function floodArtCanvas(size = 1024) {
   return c;
 }
 
-const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'] };
+/* In Grover Search's world (2026-12-06): one item in eight is marked. On the left, the eight amplitudes, computed in
+   the browser exactly: all equal to start, then each Grover step flips the marked one's sign (the oracle) and
+   reflects every amplitude about their average (the diffuser), so the marked item's share goes 12.5% → 78.1% →
+   94.5%, then falls to 33.0% at a third step: searching past the best point overshoots. On the right, what real
+   hardware measured for the same item after the same number of steps: job dcap4tsaia7s73erngc0 on ibm_kingston,
+   6 Dec 2026, every marked item, 2,000 shots per circuit, raw counts (assets/grover-ibm-kingston-2026-12-06.json,
+   from SteadyWatch's grover_run.py). Measured means over the 8 items: 12.4%, 71.8%, 83.4%, 29.5%; with 4 items,
+   96.7% after one step against an ideal 100%. No speed-up is claimed: the advantage is in oracle calls, it assumes
+   the data is already in qubits (QRAM, which no hardware has at scale), and for 8 items a classical look-up is faster. */
+const GROVER = { data: null, loading: false, url: 'assets/grover-ibm-kingston-2026-12-06.json' };
+GROVER.ideal = k => Math.pow(Math.sin((2 * k + 1) * Math.asin(1 / Math.sqrt(8))), 2);
+function groverSculpture(P) {
+  return (g, updates) => {
+    const VIO = '#a78bfa', W = 2.4, PY = 2.0, AX = -1.3, HX = 1.3;
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f14, metalness: 0.6, roughness: 0.35 });
+    const ampC = mk(1024, 1024), ag = ampC.getContext('2d'), ampT = new THREE.CanvasTexture(ampC);
+    const hwC = mk(1024, 1024), hg = hwC.getContext('2d'), hwT = new THREE.CanvasTexture(hwC);
+    for (const [tex, x] of [[ampT, AX], [hwT, HX]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, PY, 0.01); g.add(m); }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.3, 2.7, 0.08), dark); back.position.set(0, PY, -0.05); g.add(back);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    for (const x of [-2.2, 2.2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), dark); leg.position.set(x, 0.6, -0.05); g.add(leg); }
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: VIO })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([['GROVER SEARCH', '600 34px "IBM Plex Mono", monospace', '#c4b5fd'], ['ONE MARKED ITEM IN EIGHT · IDEAL ON THE LEFT · IBM_KINGSTON ON THE RIGHT', '24px "IBM Plex Mono", monospace', '#c9d2e3']], 1280, 130, 4.2);
+    cap.position.y = 3.75; g.add(cap);
+    const hitM = new THREE.Mesh(new THREE.BoxGeometry(5.3, 3.2, 1.1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); hitM.position.y = 1.9; g.add(hitM);
+    const L = new THREE.PointLight(0xd8ccff, 0.9, 8, 2); L.position.set(0, 2.6, 2.4); g.add(L);
+
+    // the sequence for one marked item: start, then oracle and diffuser for each of three steps
+    const uniform = () => new Array(8).fill(1 / Math.sqrt(8));
+    const S = { m: 0, seq: [], i: 0, t: 0, amp: uniform() };
+    function build(m) {
+      const seq = [{ a: uniform(), k: 0, label: 'Start: every item equally likely', mean: false }];
+      let a = uniform();
+      for (let k = 1; k <= 3; k++) {
+        a = a.slice(); a[m] = -a[m]; seq.push({ a, k: k - 1, label: `Step ${k} · oracle: flip the marked item's sign`, mean: true });
+        const mean = a.reduce((x, y) => x + y, 0) / 8; a = a.map(x => 2 * mean - x); seq.push({ a, k, label: `Step ${k} · diffuser: reflect about the average`, mean: false, done: true });
+      }
+      S.m = m; S.seq = seq; S.i = 0; S.t = 0; S.amp = uniform(); S.drawn = false; S.meanShown = false;
+    }
+    const bits = i => i.toString(2).padStart(3, '0');
+    function drawAmp() {
+      const x = ag, cur = S.seq[S.i], a = S.amp, m = S.m;
+      x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1024); x.textAlign = 'left';
+      x.fillStyle = VIO; x.font = '600 32px "IBM Plex Mono", monospace'; x.fillText('THE AMPLITUDES', 56, 70);
+      x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText('Exact, computed in your browser. Height is amplitude; share is its square.', 56, 110);
+      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(cur.label, 56, 168);
+      const Z = 560, SC = 330, bw = 96, x0 = 80;   // zero line, pixels per unit amplitude
+      x.strokeStyle = '#2a3142'; x.lineWidth = 2; x.beginPath(); x.moveTo(60, Z); x.lineTo(964, Z); x.stroke();
+      a.forEach((v, i) => {
+        const h = v * SC, bx = x0 + i * (bw + 15);
+        x.fillStyle = i === m ? VIO : '#4b5568'; x.fillRect(bx, h >= 0 ? Z - h : Z, bw, Math.abs(h));
+        x.fillStyle = i === m ? '#e9e3ff' : '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.textAlign = 'center';
+        x.fillText(bits(i), bx + bw / 2, 900);
+        x.font = '22px "IBM Plex Mono", monospace'; x.fillText(`${(v * v * 100).toFixed(1)}%`, bx + bw / 2, 940);
+      });
+      x.textAlign = 'left';
+      if (cur.mean && S.t > 0.5) {   // the average the diffuser is about to reflect around
+        const mean = a.reduce((p, q) => p + q, 0) / 8, y = Z - mean * SC;
+        x.setLineDash([12, 10]); x.strokeStyle = '#fbbf24'; x.lineWidth = 3; x.beginPath(); x.moveTo(60, y); x.lineTo(964, y); x.stroke(); x.setLineDash([]);
+        x.fillStyle = '#fbbf24'; x.font = '22px "IBM Plex Mono", monospace'; x.fillText('AVERAGE', 860, y - 12);
+      }
+      x.fillStyle = '#8e99b0'; x.font = '24px "IBM Plex Mono", monospace'; x.fillText(`MARKED: ${bits(m)}`, 56, 990);
+      x.textAlign = 'right'; x.fillText(`SHARE ${(a[m] * a[m] * 100).toFixed(1)}%`, 968, 990); x.textAlign = 'left';
+      ampT.needsUpdate = true;
+    }
+    function drawHw() {
+      const x = hg, k = S.seq[S.i].k, D = GROVER.data, m = S.m;
+      x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1024); x.textAlign = 'left';
+      x.fillStyle = VIO; x.font = '600 32px "IBM Plex Mono", monospace'; x.fillText('ON REAL HARDWARE', 56, 70);
+      if (!D) { x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif'; x.fillText(GROVER.loading ? 'Loading the measurements…' : 'The measurements did not load. Step back in to try again.', 56, 130); hwT.needsUpdate = true; return; }
+      x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText(`${D.backend}, ${new Date(D.run_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })} · job ${D.job_id}`, 56, 110);
+      const c = D.counts['3'][bits(m)][String(k)], n = c.reduce((p, q) => p + q, 0), got = c[m] / n, id = GROVER.ideal(k);
+      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif';
+      x.fillText(k ? `After ${k} step${k > 1 ? 's' : ''}: found ${(got * 100).toFixed(1)}% of the time (ideal ${(id * 100).toFixed(1)}%)` : `No steps yet: ${(got * 100).toFixed(1)}% (ideal 12.5%)`, 56, 168);
+      // the measured outcomes for this item and step, with the ideal share as a line on the marked bar
+      const B = 520, SC = 300, bw = 96, x0 = 80;
+      x.strokeStyle = '#2a3142'; x.lineWidth = 2; x.beginPath(); x.moveTo(60, B); x.lineTo(964, B); x.stroke();
+      c.forEach((v, i) => {
+        const h = v / n * SC, bx = x0 + i * (bw + 15);
+        x.fillStyle = i === m ? VIO : '#4b5568'; x.fillRect(bx, B - h, bw, h);
+        x.fillStyle = i === m ? '#e9e3ff' : '#8e99b0'; x.font = '600 22px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.fillText(bits(i), bx + bw / 2, B + 30);
+        if (i === m) { const iy = B - id * SC; x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(bx - 10, iy); x.lineTo(bx + bw + 10, iy); x.stroke(); x.setLineDash([]); }
+      });
+      x.textAlign = 'left';
+      // every marked item, every step: the measured spread against the ideal curve
+      x.fillStyle = '#8e99b0'; x.font = '600 22px "IBM Plex Mono", monospace'; x.fillText('ALL 8 ITEMS · MEASURED RANGE AND MEAN · IDEAL DASHED', 56, 610);
+      const CX0 = 140, CX1 = 940, CY0 = 640, CY1 = 880, X = s => CX0 + (CX1 - CX0) * s / 3, Y = p => CY1 - (CY1 - CY0) * p;
+      x.strokeStyle = '#2a3142'; x.lineWidth = 2; x.beginPath(); x.moveTo(CX0, CY0); x.lineTo(CX0, CY1); x.lineTo(CX1, CY1); x.stroke();
+      x.fillStyle = '#5b6680'; x.font = '20px "IBM Plex Mono", monospace'; x.textAlign = 'right'; for (const p of [0, 0.5, 1]) x.fillText(`${p * 100}%`, CX0 - 10, Y(p) + 7);
+      x.textAlign = 'center'; for (let s = 0; s <= 3; s++) x.fillText(`${s} STEP${s === 1 ? '' : 'S'}`, X(s), CY1 + 30);
+      x.setLineDash([8, 8]); x.strokeStyle = '#c9d2e3'; x.lineWidth = 2; x.beginPath(); for (let s = 0; s <= 3; s += 0.05) { s ? x.lineTo(X(s), Y(GROVER.ideal(s))) : x.moveTo(X(s), Y(GROVER.ideal(s))); } x.stroke(); x.setLineDash([]);
+      for (const r of D.summary.filter(r => r.n === 3)) {
+        x.strokeStyle = VIO; x.lineWidth = 6; x.beginPath(); x.moveTo(X(r.k), Y(r.min)); x.lineTo(X(r.k), Y(r.max)); x.stroke();
+        x.fillStyle = r.k === k ? '#ffffff' : VIO; x.beginPath(); x.arc(X(r.k), Y(r.mean), r.k === k ? 12 : 9, 0, Math.PI * 2); x.fill();
+      }
+      x.textAlign = 'left';
+      const two = D.summary.find(r => r.n === 2 && r.k === 1);
+      x.fillStyle = '#c9d2e3'; x.font = '24px "IBM Plex Sans", sans-serif';
+      x.fillText(`${D.shots.toLocaleString()} shots per circuit, raw counts. 4 items, 1 step: ${(two.mean * 100).toFixed(1)}% (ideal 100%).`, 56, 960);
+      x.fillText(`Two-qubit gates on qubits ${D.qubits['3'].join(', ')}: ${D.gates['3-1']}, ${D.gates['3-2']} and ${D.gates['3-3']} for 1, 2 and 3 steps.`, 56, 996);
+      hwT.needsUpdate = true;
+    }
+    function load() {
+      if (GROVER.data || GROVER.loading) return; GROVER.loading = true;
+      fetch(GROVER.url).then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(d => { GROVER.data = d; drawHw(); })
+        .catch(() => { GROVER.loading = false; drawHw(); });
+    }
+    build(0); drawAmp(); drawHw(); load();
+    const DWELL = [3.0, 2.6, 3.4, 2.6, 3.4, 2.6, 5.0];   // seconds on each stage; the last (the overshoot) stays longest
+    let shownK = -1;
+    updates.push((dt, t) => {
+      const cur = S.seq[S.i], prev = S.seq[Math.max(0, S.i - 1)];
+      S.t += dt;
+      const u = reduceMotion ? 1 : Math.min(1, S.t / 0.9), e = u * u * (3 - 2 * u);   // ease each change of amplitudes
+      S.amp = prev.a.map((v, i) => v + (cur.a[i] - v) * (S.i ? e : 1));
+      const meanNow = cur.mean && S.t > 0.5;   // redraw only while the bars move, and once more when the average appears
+      if (u < 1 || !S.drawn || meanNow !== S.meanShown) { drawAmp(); S.drawn = u >= 1; S.meanShown = meanNow; }
+      if (cur.k !== shownK && (cur.done || S.i === 0) && u >= 1) { shownK = cur.k; drawHw(); }
+      if (S.t > DWELL[S.i]) {
+        if (S.i < S.seq.length - 1) { S.i++; S.t = 0; S.drawn = false; }
+        else { build((S.m + 3) % 8); shownK = -1; }   // the next item: a different one each time round
+      }
+    });
+    g.scale.setScalar(1.15);
+    return { info: { title: 'The search', text: `Left, the exact amplitudes step by step; right, what ibm_kingston measured for the same item after the same number of steps. ${touchUI ? 'Tap' : 'Press E'} to search for a different item.` },
+      standOff: 6.4, pitch: 0.1, actVerb: () => 'Search another item', act: () => { build((S.m + 1) % 8); shownK = -1; drawHw(); } };
+  };
+}
+// Grover Search's portrait: eight bars, one standing tall after two steps (the ideal shares, drawn as a picture)
+function groverArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024;
+  const bg = g.createRadialGradient(size / 2, size * 0.42, 40, size / 2, size * 0.42, size * 0.7); bg.addColorStop(0, '#16102a'); bg.addColorStop(1, '#05070b');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  const p = GROVER.ideal(2), rest = (1 - p) / 7, base = 720 * k, bw = 86 * k, x0 = size / 2 - 4 * (bw + 16 * k);
+  for (let i = 0; i < 8; i++) { const h = (i === 5 ? p : rest) * 560 * k + 6 * k; g.fillStyle = i === 5 ? '#a78bfa' : '#4b5568'; g.fillRect(x0 + i * (bw + 16 * k), base - h, bw, h); }
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x0 - 10 * k, base + 4 * k, 8 * (bw + 16 * k) + 4 * k, 2 * k);
+  g.textAlign = 'center';
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('Grover Search', size / 2, size * 0.86);
+  g.fillStyle = '#c4b5fd'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('ONE ITEM IN EIGHT · IBM_KINGSTON', size / 2, size * 0.92);
+  return c;
+}
+
+const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'] };
 for (const P of WING_PROJECTS) { const [make, title] = WING_SCULPTURES[P.id] || [oidcSculpture, 'Live sign-in']; P.sculpture = make(P); P.coreTitle = title; }
 
 /* ---------- Cryostat ----------
@@ -1905,7 +2063,7 @@ for (const HERE of FLOORS) {
   p.strokeStyle = 'rgba(63,224,224,0.6)'; p.lineWidth = 3; p.strokeRect(14, 14, 740, 996);
   p.textAlign = 'left'; p.fillStyle = '#5ff0ff'; p.font = '600 26px "IBM Plex Mono", monospace'; p.fillText('QUANTUM HALL', 56, 92);
   p.fillStyle = '#f1e6cf'; p.font = '64px "Young Serif", Georgia, serif'; p.fillText('Floor guide', 56, 172);
-  const rows = [['L4', "The Builder's Office", 'About & Resume'], ['L3', 'Platform Wing', 'Quantum V^ Platform'],
+  const rows = [['L4', "The Builder's Office", 'About & Resume'], ['L3', 'Platform Wing', 'Birthday Table · Flood · Grover'],
     ['L2', 'Apps', 'KaizenDoku · STEADYWATCH™ HANDHELD · Recluda'], ['L1', 'Lobby', 'Quantum V^ EaaS'], ['B1', 'Cryostat Lab', 'Where the entropy starts'],
     ['B2', 'Recluda', 'Recluda Server · Recluda VPN'], ['B3', 'IT Range', 'Recluda environment · AI on real IT tickets'],
     ['B4', 'Logic Range', 'KaizenDoku environment · step-graded sudoku']];
@@ -6232,8 +6390,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -6346,7 +6504,7 @@ function hallTourStops() {
     stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline}. Step inside to explore it.`.replace('..', '.') });
   }
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light from the lab ends here.' });
-  for (const id of ['birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  for (const id of ['birthday', 'flood', 'grover']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   stops.push({ floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05, line: 'L4 · The builder.', sub: 'From semiconductor fabrication in 2005 to quantum software today.' });
   const rcp = hallActs.find(a => a.id === 'dock');
   if (rcp) stops.push({ floor: FI.l4, center: rcp.center, normal: rcp.normal, standOff: 4.6, pitch: 0.06, line: 'My reception.', sub: 'My Nesting Station, my user manual, and how I work. The plate in front of my desk loads my world.' });
@@ -6423,6 +6581,20 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['hero', 'The platform', 'Device flow, biometric-key approval, RADIUS bridge, push relay, multi-tenant, self-hosted.'],
       ['site', 'The live demo', 'Press E to run a real device-flow sign-in.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the server room.']];
+  } else if (p.id === 'grover') {
+    lines = [
+      ['Welcome to Grover Search.', 'One item in eight is marked.', 'core'],
+      ['On the left, the exact amplitudes.', 'Each step: flip the marked one, then reflect about the average.', 'core'],
+      ['On the right, a real quantum computer.', 'ibm_kingston, searching for the same item.', 'core'],
+      ['Watch the third step.', 'Searching too long overshoots the answer.', 'core'],
+      ['The big screens say what it does not show.', 'There is no speed-up here, yet.', 'm5'],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The search', 'Exact amplitudes on the left; ibm_kingston\'s counts on the right.'],
+      ['m2', 'Too far', '78.1%, 94.5%, then 33.0%: past the best point it turns away.'],
+      ['m3', 'On real hardware', 'Measured 71.8%, 83.4%, then 29.5%, raw counts.'],
+      ['m5', 'The catch', 'The data would have to be in qubits already. For eight items, a look-up is faster.'],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.id === 'flood') {
     lines = [
       ['Welcome to the Flood.', 'The same keys go into two hash tables.', 'core'],
@@ -8443,7 +8615,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
