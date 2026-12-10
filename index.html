@@ -671,11 +671,15 @@ function drawPlatform(c, img) {
   g.font = '600 20px "IBM Plex Mono", monospace';
   [['GROVER SEARCH', 'L3'], ['THE CHIP ATLAS', 'B1'], ['THE MEASUREMENT RECORD', 'B1'], ['RANDOMNESS AND DATA', 'L3']].forEach(([t, f], i) => {
     g.fillStyle = '#ffd36b'; g.fillText('▸', 562, 262 + i * 38); g.fillStyle = '#e6e6ff'; g.fillText(t, 590, 262 + i * 38); g.fillStyle = '#8ea2ff'; g.textAlign = 'right'; g.fillText(f, 984, 262 + i * 38); g.textAlign = 'left'; });
-  g.fillStyle = '#8ea2ff'; g.font = '16px "IBM Plex Mono", monospace'; g.fillText('GROVER ON IBM_KINGSTON · BEST FOUND', 562, 448);
-  [['4 items', 96.7], ['8 items', 83.4], ['16 items', 62.0], ['32 items', 32.3]].forEach(([l, v], i) => {   // the measured results (assets/grover-ibm-kingston-2026-12-06.json)
-    const y = 470 + i * 30; g.fillStyle = '#c9d2e3'; g.font = '18px "IBM Plex Mono", monospace'; g.fillText(l, 562, y + 16);
-    g.fillStyle = 'rgba(142,162,255,0.18)'; g.fillRect(680, y + 2, 240, 18); g.fillStyle = '#a78bfa'; g.fillRect(680, y + 2, 240 * v / 100, 18);
-    g.fillStyle = '#e6e6ff'; g.textAlign = 'right'; g.fillText(v.toFixed(1) + '%', 984, y + 16); g.textAlign = 'left'; });
+  // since 2026-12-08 measured against a random guess (the white tick): the lead over guessing grows with size, 3.9× to 10.3×
+  g.fillStyle = '#8ea2ff'; fit('GROVER ON IBM_KINGSTON · FOUND, AND × A GUESS', 562, 448, 422, 16);
+  [['4 items', 96.7, 4], ['8 items', 83.4, 8], ['16 items', 62.0, 16], ['32 items', 32.3, 32]].forEach(([l, v, n], i) => {   // the measured results (assets/grover-ibm-kingston-2026-12-06.json)
+    const y = 470 + i * 30, BX = 668, BW = 170; g.fillStyle = '#c9d2e3'; g.font = '18px "IBM Plex Mono", monospace'; g.fillText(l, 562, y + 16);
+    g.fillStyle = 'rgba(142,162,255,0.18)'; g.fillRect(BX, y + 2, BW, 18); g.fillStyle = '#a78bfa'; g.fillRect(BX, y + 2, BW * v / 100, 18);
+    g.fillStyle = '#ffffff'; g.fillRect(BX + BW * (100 / n) / 100 - 1, y - 1, 3, 24);   // a random guess: 1 in n
+    g.textAlign = 'right'; g.fillStyle = '#e6e6ff'; g.fillText(v.toFixed(1) + '%', 916, y + 16);
+    g.fillStyle = '#ffd36b'; g.font = '600 18px "IBM Plex Mono", monospace'; g.fillText((v / (100 / n)).toFixed(1) + '×', 984, y + 16); g.textAlign = 'left'; });
+  g.fillStyle = '#5b6bc9'; fit('White tick: a random guess. Better gates raise every bar.', 562, 596, 422, 14);
   g.fillStyle = '#ffd36b'; fit('STEP INSIDE: THE RANDOMNESS SERVICE', 562, 628, 422, 20, '600 ');
   g.fillStyle = '#5b6bc9'; fit('Provably fair draws, seeded on the same hardware', 562, 660, 422, 16);
 }
@@ -762,15 +766,15 @@ const WING_PROJECTS = [
     floor: 'l3', pos: [-3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the second of three spots in the wing, facing the lift
   { id: 'grover', name: 'Grover Search', kind: 'ds', inWing: true, wing: 'Platform',
     tagline: 'Finding one item in eight, on a real quantum computer.',
-    desc: 'Grover search finds a marked item in an unsorted list by turning amplitudes, not by checking items one at a time. Here it searches eight items, first exactly in your browser, then as measured on ibm_kingston on 6 December 2026, for every possible marked item. It also shows what goes wrong when you search too long, and why this is not yet a faster way to find anything.',
+    desc: 'Grover search finds a marked item in an unsorted list by interference: it turns amplitudes toward the answer instead of checking items one at a time. Here it searches eight items, first exactly in your browser, then as measured on ibm_kingston on 6 December 2026, for every possible marked item. It shows what today\'s chips already do, what limits them, and what has to improve before a quantum search beats a classical one.',
     modules: [
-      ['THE SEARCH', 'Eight items, one marked, no order to use. A classical search checks them one at a time, about half of them on average. Grover needs about (π/4)√N steps: 2 for eight items.'],
+      ['THE SEARCH', 'Eight items, one marked, no order to use. A classical search checks them one at a time, about half of them on average. Grover uses interference instead: about (π/4)√N steps, 2 for eight items.'],
       ['ONE STEP', 'The oracle flips the sign of the marked item\'s amplitude. The diffuser reflects every amplitude about their average, so the flipped one grows and the rest shrink.'],
       ['TOO FAR', 'Each step turns the state toward the answer. Past the best point it turns away again: 78.1% after one step, 94.5% after two, then only 33.0% after three.'],
-      ['ON REAL HARDWARE', 'ibm_kingston, 6 Dec 2026, job dcap4tsaia7s73erngc0: every marked item, 2,000 shots each, raw counts. Measured 71.8%, 83.4%, then 29.5%. With four items, 96.7% after one step.'],
-      ['WHY NOT 94.5%', 'No three qubits on this chip are all wired to each other, so each step needs extra swaps: 17, 37 and 59 two-qubit gates for one, two and three steps, each adding a little error.'],
-      ['BIGGER IS WORSE', 'Same chip, bigger searches. Best found: 4 items 96.7%, 8 items 83.4%, 16 items 62.0%, 32 items 32.3%. The ideal best step count is 1, 2, 3, 4; measured, 1, 2, 2, 3. Each step adds noise faster than it adds signal.'],
-      ['THE CATCH', 'The advantage is in oracle calls and grows only as a square root. It assumes the data is already in qubits, which no machine can do at scale yet. For eight items, a classical look-up is faster.']],
+      ['ON REAL HARDWARE', 'ibm_kingston, 6 Dec 2026, raw counts. Four items: 96.7% after one step, where a guess gets 25%. Eight: 71.8%, 83.4%, then 29.5%, the ideal\'s rise and fall. That is interference, measured.'],
+      ['WHAT LIMITS IT', 'Every step is built from two-qubit gates, each right about 99.7% of the time; swaps add more. Eight items, two steps: 37 gates. One error rate, about 0.33% a gate, tracks all 13 runs.'],
+      ['WHERE CHIPS REACH TODAY', 'Best found: 96.7%, 83.4%, 62.0% and 32.3% for 4, 8, 16 and 32 items: 3.9× to 10.3× a random guess. Bigger searches need far more gates (518 for 32 items), so errors cap the result.'],
+      ['WHAT COMES NEXT', 'Better gates: halve the error and a search affords about twice the gates. Error correction: Google showed in 2024 errors falling as a code grows. A real speed-up also needs quantum RAM.']],
     stack: 'Grover search · Qiskit · IBM Quantum ibm_kingston · raw counts',
     links: [['Quantum V^', 'https://quantumv.dev/'], ['The 8-item job', 'https://quantum.ibm.com/jobs/dcap4tsaia7s73erngc0'], ['The 16-item job', 'https://quantum.ibm.com/jobs/dcapjqso36ts73d4grt0'], ['The 32-item job', 'https://quantum.ibm.com/jobs/dcapp4kaia7s73erola0']],
     theme: { bg: '#110c22', fg: '#f1e6cf', accent: '#a78bfa' }, logo: null, art: s => groverArtCanvas(s),
@@ -1319,7 +1323,10 @@ function floodArtCanvas(size = 1024) {
    (by 3.0 points on average): on this chip, noise moved the best point from 3 steps to 2. It is on the chart's amber series.
    A third job (dcapp4kaia7s73erola0) searched 32 items, 0 to 5 steps, 1,000 shots each: ideal 3.1/25.8/60.2/89.7/99.9/86.0%,
    measured 3.0/17.3/29.7/32.3/27.2/18.4% with 127 to 648 two-qubit gates; 3 steps beat 2 for 28 of 32 items and beat 4
-   for all 32. Green on the chart. Best found by size: 96.7%, 83.4%, 62.0%, 32.3%. */
+   for all 32. Green on the chart. Best found by size: 96.7%, 83.4%, 62.0%, 32.3%.
+   Since 2026-12-08 the words lead with what the chip does (interference, measured; 3.9× to 10.3× a random guess) and
+   frame the limits as today's reach and what improves it: one error rate of about 0.33% per two-qubit gate fits
+   all 13 runs (model: F·ideal + (1 − F)/N with F = 0.99675^gates), and better gates and error correction are next. */
 const GROVER = { data: null, loading: false, url: 'assets/grover-ibm-kingston-2026-12-06.json' };
 GROVER.idealN = (n, k) => Math.pow(Math.sin((2 * k + 1) * Math.asin(1 / Math.sqrt(2 ** n))), 2);
 GROVER.ideal = k => GROVER.idealN(3, k);
@@ -6805,16 +6812,16 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['Welcome to Grover Search.', 'One item in eight is marked.', 'core'],
       ['On the left, the exact amplitudes.', 'Each step: flip the marked one, then reflect about the average.', 'core'],
       ['On the right, a real quantum computer.', 'ibm_kingston, searching for the same item.', 'core'],
-      ['Watch the third step.', 'Searching too long overshoots the answer.', 'core'],
-      ['Then bigger searches, where noise wins.', 'Each doubling roughly halves the best result.', 'm5'],
-      ['The last screen says what it does not show.', 'There is no speed-up here, yet.', 'm6'],
+      ['Watch the third step.', 'Searching too long overshoots, and the chip overshoots too: that is interference.', 'core'],
+      ['Then bigger searches.', 'At 32 items the chip still finds the answer 10 times as often as a guess.', 'm5'],
+      ['The last screen looks ahead.', 'Better gates and error correction come next.', 'm6'],
       ['Ready to head back?', 'The exit display is on your left.', 'portal']];
     stops = [
       ['core', 'The search', 'Exact amplitudes on the left; ibm_kingston\'s counts on the right.'],
       ['m2', 'Too far', '78.1%, 94.5%, then 33.0%: past the best point it turns away.'],
       ['m3', 'On real hardware', 'Measured 71.8%, 83.4%, then 29.5%, raw counts.'],
-      ['m5', 'Bigger is worse', 'Best found: 96.7%, 83.4%, 62.0%, then 32.3% for 4 to 32 items.'],
-      ['m6', 'The catch', 'The data would have to be in qubits already. For eight items, a look-up is faster.'],
+      ['m5', 'Where chips reach today', 'Best found: 96.7%, 83.4%, 62.0%, 32.3% for 4 to 32 items: 3.9× to 10.3× a guess.'],
+      ['m6', 'What comes next', 'Better gates, error correction, then quantum RAM for a real speed-up.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.id === 'flood') {
     lines = [
