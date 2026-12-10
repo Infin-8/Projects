@@ -2619,7 +2619,7 @@ const ATLAS = (() => {
   const plate = new THREE.Mesh(new THREE.BoxGeometry(PW, PHh, 0.06), new THREE.MeshStandardMaterial({ color: 0x0b0f18, metalness: 0.6, roughness: 0.4 }));
   plate.position.z = 0.03; g.add(plate);
   const rim = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(PW, PHh, 0.06)), new THREE.LineBasicMaterial({ color: 0xd9a441 })); rim.position.z = 0.03; g.add(rim);
-  let beads = null, lines = null, links = null, rings = null;
+  let beads = null, lines = null, links = null, rings = null, path = null;   // path: the GHZ exhibit's chain, on ibm_kingston
   const beadGeo = new THREE.SphereGeometry(0.042, 14, 10), beadMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const lineMat = new THREE.LineBasicMaterial({ color: 0x3fe0e0, transparent: true, opacity: 0.25 });
   const linkGeo = new THREE.BoxGeometry(1, 0.034, 0.02), linkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -2671,7 +2671,23 @@ const ATLAS = (() => {
     rings = new THREE.InstancedMesh(ringGeo, ringMat, Math.max(1, gq.length)); rings.count = gq.length;
     gq.forEach((q, k) => { const p = at(c, q); p.z = 0.08; m.makeTranslation(p.x, p.y, p.z); rings.setMatrixAt(k, m); });
     rings.instanceMatrix.needsUpdate = true; g.add(rings);
+    drawPath();
   }
+  const pathMat = new THREE.MeshBasicMaterial({ color: 0x6dffa8 });
+  function drawPath() {   // the qubits the GHZ exhibit (south wall) is showing, linked in chain order
+    if (path) { g.remove(path); path.dispose && path.dispose(); path = null; }
+    const c = chip(), qs = S.path;
+    if (!c || !qs || c.backend !== 'ibm_kingston' || qs.length < 2) return;
+    const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), zA = new THREE.Vector3(0, 0, 1), sc = new THREE.Vector3();
+    path = new THREE.InstancedMesh(linkGeo, pathMat, qs.length - 1);
+    for (let k = 1; k < qs.length; k++) {
+      const A = at(c, qs[k - 1]), B = at(c, qs[k]), mid = A.clone().add(B).multiplyScalar(0.5); mid.z = 0.088;
+      qt.setFromAxisAngle(zA, Math.atan2(B.y - A.y, B.x - A.x)); sc.set(A.distanceTo(B) + 0.02, 1.6, 1);
+      m.compose(mid, qt, sc); path.setMatrixAt(k - 1, m);
+    }
+    path.instanceMatrix.needsUpdate = true; g.add(path);
+  }
+  const setPath = qs => { S.path = qs; if (S.data) drawPath(); };
   const target = [], current = [];
   function colour() {
     const c = chip(), P = PROPS[S.prop], v = vals(c, P);
@@ -2787,7 +2803,179 @@ const ATLAS = (() => {
     if (!usable(PROPS[S.prop], chip())) S.prop = 0;
     colour();
   });
-  return { stop: { exhibit: true, floor: FI.b1, center: new THREE.Vector3(WX, B1.y + CY, (PLATE_Z + PANEL_Z) / 2), normal: N_, standOff: 5.6, pitch: 0.06 }, S };
+  return { stop: { exhibit: true, floor: FI.b1, center: new THREE.Vector3(WX, B1.y + CY, (PLATE_Z + PANEL_Z) / 2), normal: N_, standOff: 5.6, pitch: 0.06 }, S, setPath };
+})();
+/* ---------- One shared state: certified GHZ entanglement (B1, the east bay's south wall; built 2026-12-10) ----------
+   How many qubits can share one state? GHZ states of 3 to 24 qubits on ibm_kingston (job dcdgvofamn1s73aq4u20, 10 Dec
+   2026, raw counts), with population AND coherence measured, so the fidelity is real: F = (P + C)/2, and F above 50%
+   certifies genuine n-qubit entanglement. Certified (F − 2σ > 50%) up to 20 qubits; 24 sits at the threshold.
+   Three pieces on the wall, facing north, beside the chip atlas:
+   - left (east): the fidelity by size, with population and coherence, the 50% line and the certified region;
+   - centre: the computation for one size. A row of n beads is built from the middle out (H on the centre qubit, then
+     CNOT layers spreading both ways, one bead per step), then every bead's measurement basis turns by φ (a small
+     arrow) while the panel above draws the parity: ideal cos(nφ), the fitted C·cos(nφ + φ₀), and the measured points
+     appearing as φ passes them. n swings per turn is the signature of all n qubits acting as one;
+   - right (west): that size's numbers, the physical qubits used and the job.
+   E (or a tap) on the centre: the next size; idle, it moves on by itself. The atlas plate lights the same qubits.
+   Data: assets/ghz-fidelity-ibm-kingston-2026-12-10.json (QuantumV docs/research, from SteadyWatch ghz_fidelity_run.py). */
+const GHZ = (() => {
+  const WZ = B1.z1 - 0.06, RY = Math.PI, CX = 10.3;   // the south wall of the east bay, facing north
+  const S = { data: null, loading: false, k: 0, t: 0, idle: 0, dirty: true };
+  const GOLD = '#ffc24a', CYAN = '#3fe0e0', GREEN = '#6dffa8', GREY = '#8e99b0';
+  const BUILD = 2.6, SWEEP = 6.5, HOLD = 3.0;   // seconds: build the state, turn the bases once round, then hold
+  const wallPlane = (c, w, x, y) => {
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * c.height / c.width), new THREE.MeshBasicMaterial({ map: t }));
+    m.position.set(x, y, WZ); m.rotation.y = RY; B1.g.add(m); m.translateZ(0.06);
+    glassFrame(B1.g, w, w * c.height / c.width, x, y, m.position.z, RY, 0.06, 0.06);
+    return { m, t, g: c.getContext('2d'), c };
+  };
+  const chart = wallPlane(mk(1024, 1024), 2.2, 12.75, 2.75);
+  const wave = wallPlane(mk(1024, 600), 2.4, CX, 3.25);
+  const info = wallPlane(mk(768, 1024), 2.0, 7.95, 2.75);
+  // the header across the top
+  const hc = mk(2048, 220), hg = hc.getContext('2d');
+  hg.textAlign = 'center'; hg.fillStyle = '#5ff0ff'; hg.font = '600 44px "IBM Plex Mono", monospace'; hg.fillText('GHZ ENTANGLEMENT · IBM_KINGSTON · 10 DEC 2026 · RAW COUNTS', 1024, 70);
+  hg.fillStyle = '#f1e6cf'; hg.font = '104px "Young Serif", Georgia, serif'; hg.fillText('How many qubits can share one state?', 1024, 182);
+  const head = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6 * 220 / 2048), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true }));
+  head.position.set(10.35, 4.75, WZ); head.rotation.y = RY; head.translateZ(0.05); B1.g.add(head);
+
+  // the beads: a shelf under the wave panel, n beads at a time (24 at most), linked in a line as on the chip
+  const MAXN = 24, SHELF_Y = 1.62, SHELF_Z = WZ - 0.32, ROW_W = 2.3;
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(ROW_W + 0.3, 0.04, 0.42), new THREE.MeshStandardMaterial({ color: 0x0b0f18, metalness: 0.6, roughness: 0.4 }));
+  shelf.position.set(CX, SHELF_Y - 0.1, WZ - 0.21); B1.g.add(shelf);
+  const beadMat = [], beads = [], arrows = [], links = [];
+  const bg = new THREE.SphereGeometry(0.055, 16, 12), ag = new THREE.BoxGeometry(0.11, 0.012, 0.012), lg = new THREE.BoxGeometry(1, 0.012, 0.012);
+  ag.translate(0.055, 0, 0);   // the arrow starts at the bead's centre and points along its local +x
+  for (let i = 0; i < MAXN; i++) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x2a2f3a }); beadMat.push(m);
+    const b = new THREE.Mesh(bg, m); b.visible = false; B1.g.add(b); beads.push(b);
+    const a = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xfff1cc, transparent: true, opacity: 0 })); a.visible = false; B1.g.add(a); arrows.push(a);
+    if (i) { const l = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0x1f2a36 })); l.visible = false; B1.g.add(l); links.push(l); }
+  }
+  const beadX = (i, n) => CX + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(ROW_W, (n - 1) * 0.3) : 0);
+  function layoutBeads(n) {
+    for (let i = 0; i < MAXN; i++) {
+      const on = i < n; beads[i].visible = on; arrows[i].visible = on;
+      if (on) { beads[i].position.set(beadX(i, n), SHELF_Y, SHELF_Z); arrows[i].position.copy(beads[i].position); arrows[i].position.y += 0.1; }
+      if (i && links[i - 1]) {
+        const l = links[i - 1]; l.visible = on;
+        if (on) { const x0 = beadX(i - 1, n), x1 = beadX(i, n); l.position.set((x0 + x1) / 2, SHELF_Y, SHELF_Z); l.scale.x = Math.abs(x1 - x0) - 0.1; }
+      }
+    }
+  }
+  const R = () => S.data.results[S.k];
+  const pctS = v => (v * 100).toFixed(1) + '%';
+
+  function drawChart() {
+    const g = chart.g, D = S.data.results, sel = R().n;
+    g.fillStyle = '#060a12'; g.fillRect(0, 0, 1024, 1024); g.strokeStyle = 'rgba(63,224,224,0.6)'; g.lineWidth = 3; g.strokeRect(6, 6, 1012, 1012);
+    g.textAlign = 'left'; g.fillStyle = '#5ff0ff'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText('FIDELITY BY SIZE', 56, 76);
+    g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText('Above 50%, genuine entanglement of every qubit is certified.', 56, 120);
+    const X0 = 130, X1 = 960, Y0 = 180, Y1 = 820, X = n => X0 + (X1 - X0) * (n - 2) / 24, Y = v => Y1 - (Y1 - Y0) * (v - 0.3) / 0.7;
+    g.fillStyle = 'rgba(109,255,168,0.07)'; g.fillRect(X0, Y0, X1 - X0, Y(0.5) - Y0);
+    g.strokeStyle = '#2a3346'; g.lineWidth = 2; g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X0, Y1); g.lineTo(X1, Y1); g.stroke();
+    g.fillStyle = '#5b6680'; g.font = '22px "IBM Plex Mono", monospace'; g.textAlign = 'right';
+    for (const v of [0.3, 0.5, 0.7, 0.9, 1.0]) g.fillText((v * 100) + '%', X0 - 12, Y(v) + 8);
+    g.textAlign = 'center'; for (const r of D) g.fillText(String(r.n), X(r.n), Y1 + 34);
+    g.fillText('QUBITS', (X0 + X1) / 2, Y1 + 70);
+    g.setLineDash([10, 8]); g.strokeStyle = GREEN; g.lineWidth = 2; g.beginPath(); g.moveTo(X0, Y(0.5)); g.lineTo(X1, Y(0.5)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = GREEN; g.textAlign = 'right'; g.font = '600 20px "IBM Plex Mono", monospace'; g.fillText('50%: CERTIFIED ABOVE', X1, Y(0.5) - 12);
+    const series = (key, col, w, dot) => {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath(); D.forEach((r, i) => i ? g.lineTo(X(r.n), Y(r[key])) : g.moveTo(X(r.n), Y(r[key]))); g.stroke();
+      g.fillStyle = col; for (const r of D) { g.beginPath(); g.arc(X(r.n), Y(r[key]), dot, 0, 7); g.fill(); }
+    };
+    series('population', GREY, 2, 5); series('coherence', CYAN, 2, 5); series('fidelity', GOLD, 4, 8);
+    for (const r of D) { g.strokeStyle = GOLD; g.lineWidth = 2; g.beginPath(); g.moveTo(X(r.n), Y(r.fidelity - 2 * r.fidelity_se)); g.lineTo(X(r.n), Y(r.fidelity + 2 * r.fidelity_se)); g.stroke(); }
+    const s = R(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(X(sel), Y(s.fidelity), 18, 0, 7); g.stroke();
+    g.textAlign = 'left'; g.font = '600 22px "IBM Plex Mono", monospace';
+    g.fillStyle = GOLD; g.fillText('● FIDELITY (P + C)/2', 56, 930); g.fillStyle = GREY; g.fillText('● POPULATION P', 420, 930); g.fillStyle = CYAN; g.fillText('● COHERENCE C', 680, 930);
+    g.fillStyle = '#5b6680'; g.font = '20px "IBM Plex Mono", monospace'; g.fillText('BARS: ± 2σ, SHOT NOISE · ONE JOB, 197 CIRCUITS', 56, 972);
+    chart.t.needsUpdate = true;
+  }
+  function drawInfo() {
+    const g = info.g, r = R(), ok = r.certified, thr = !ok && r.fidelity > 0.48;
+    g.fillStyle = '#060a12'; g.fillRect(0, 0, 768, 1024); g.strokeStyle = 'rgba(63,224,224,0.6)'; g.lineWidth = 3; g.strokeRect(6, 6, 756, 1012);
+    g.textAlign = 'left'; g.fillStyle = '#5ff0ff'; g.font = '600 24px "IBM Plex Mono", monospace'; g.fillText('THIS SIZE', 48, 72);
+    g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText(`${r.n} qubits`, 48, 168);
+    g.fillStyle = GOLD; g.font = '600 76px "IBM Plex Mono", monospace'; g.fillText(pctS(r.fidelity), 48, 270);
+    g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText(`fidelity, ± ${(r.fidelity_se * 100).toFixed(1)} (shot noise)`, 48, 312);
+    g.fillStyle = ok ? GREEN : thr ? GOLD : '#ff8a7e'; g.font = '600 26px "IBM Plex Mono", monospace';
+    g.fillText(ok ? `CERTIFIED: GENUINE ${r.n}-QUBIT` : thr ? 'AT THE THRESHOLD:' : 'NOT CERTIFIED', 48, 372);
+    g.fillText(ok ? 'ENTANGLEMENT' : thr ? 'NOT CERTIFIED' : '', 48, 406);
+    g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif';
+    g.fillText(`Population P  ${pctS(r.population)}`, 48, 480); g.fillText(`Coherence C  ${pctS(r.coherence)}`, 48, 524);
+    g.fillStyle = '#8e99b0'; g.font = '24px "IBM Plex Sans", sans-serif';
+    wrapText(g, 'P: shots reading all 0s or all 1s. C: how strongly they interfere, from the parity swing above the beads. A mixture with no entanglement can have P = 100% but C = 0.', 48, 580, 672, 34);
+    g.fillStyle = '#5ff0ff'; g.font = '600 22px "IBM Plex Mono", monospace'; g.fillText('ON THE CHIP (LIT ON THE ATLAS)', 48, 744);
+    g.fillStyle = '#c9d2e3'; g.font = '22px "IBM Plex Mono", monospace'; wrapText(g, r.qubits.join(' '), 48, 780, 672, 30);
+    g.fillStyle = '#5b6680'; g.font = '600 19px "IBM Plex Mono", monospace';
+    g.fillText(`JOB ${S.data.job_id} · RAW COUNTS`, 48, 900);
+    g.fillText("JAN 2026'S 2-28 QUBIT FIGURES WERE POPULATIONS ONLY", 48, 930);
+    g.fillStyle = GOLD; g.font = '600 22px "IBM Plex Mono", monospace'; g.fillText(`${touchUI ? 'TAP' : 'PRESS E'} AT THE BEADS: NEXT SIZE`, 48, 984);
+    info.t.needsUpdate = true;
+  }
+  function drawWave(phi, phase) {
+    const g = wave.g, r = R(), n = r.n;
+    g.fillStyle = '#060a12'; g.fillRect(0, 0, 1024, 600); g.strokeStyle = 'rgba(63,224,224,0.6)'; g.lineWidth = 3; g.strokeRect(6, 6, 1012, 588);
+    g.textAlign = 'left'; g.fillStyle = '#5ff0ff'; g.font = '600 26px "IBM Plex Mono", monospace';
+    g.fillText(phase === 'build' ? `${n} QUBITS · BUILDING: H, THEN CNOTS FROM THE MIDDLE OUT` : `${n} QUBITS · PARITY AS EVERY BASIS TURNS BY φ`, 40, 56);
+    const X0 = 70, X1 = 980, Yc = 300, A = 190, X = p => X0 + (X1 - X0) * p / (2 * Math.PI), Y = v => Yc - A * v;
+    g.strokeStyle = '#2a3346'; g.lineWidth = 2; g.beginPath(); g.moveTo(X0, Yc); g.lineTo(X1, Yc); g.stroke();
+    g.fillStyle = '#5b6680'; g.font = '20px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.fillText('+1', X0 - 10, Y(1) + 7); g.fillText('−1', X0 - 10, Y(-1) + 7);
+    g.textAlign = 'center'; g.fillText('φ = 0', X0, 540); g.fillText('π', X((Math.PI)), 540); g.fillText('2π', X1, 540);
+    // the ideal swing (dashed), then what the chip did: the fit, and the measured points as φ passes them
+    g.setLineDash([8, 8]); g.strokeStyle = GREY; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i <= 600; i++) { const p = 2 * Math.PI * i / 600; i ? g.lineTo(X(p), Y(Math.cos(n * p))) : g.moveTo(X(p), Y(Math.cos(n * p))); } g.stroke(); g.setLineDash([]);
+    const upto = phase === 'build' ? -1 : phi;
+    if (upto >= 0) {
+      g.strokeStyle = CYAN; g.lineWidth = 4; g.beginPath();
+      const m = Math.max(2, Math.round(600 * upto / (2 * Math.PI)));
+      for (let i = 0; i <= m; i++) { const p = upto * i / m, v = r.coherence * Math.cos(n * p + r.phase_offset); i ? g.lineTo(X(p), Y(v)) : g.moveTo(X(p), Y(v)); } g.stroke();
+      g.fillStyle = GOLD; r.phases.forEach((p, k) => { if (p <= upto + 1e-9) { g.beginPath(); g.arc(X(p), Y(r.parities[k]), 7, 0, 7); g.fill(); } });
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(upto), Y(1.1)); g.lineTo(X(upto), Y(-1.1)); g.stroke();
+    }
+    g.textAlign = 'left'; g.font = '22px "IBM Plex Sans", sans-serif'; g.fillStyle = '#c9d2e3';
+    g.fillText(phase === 'build' ? 'One H makes the centre qubit 0 and 1 at once; each CNOT copies that onto its neighbour.'
+      : `${n} swings per turn: all ${n} act as one. Height of the swing: coherence C = ${pctS(r.coherence)}.`, 40, 584);
+    g.textAlign = 'right'; g.font = '600 20px "IBM Plex Mono", monospace';
+    g.fillStyle = GREY; g.fillText('-- IDEAL', 980, 56 + 34); g.fillStyle = CYAN; g.fillText('— FIT', 980, 56 + 62); g.fillStyle = GOLD; g.fillText('● MEASURED', 980, 56 + 90);
+    wave.t.needsUpdate = true;
+  }
+  function choose(k) { S.k = k; S.t = 0; layoutBeads(R().n); drawChart(); drawInfo(); if (ATLAS.setPath) ATLAS.setPath(R().qubits); }
+  function load() {
+    if (S.data || S.loading) return; S.loading = true;
+    fetch('assets/ghz-fidelity-ibm-kingston-2026-12-10.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(d => { S.data = d; choose(S.data.results.findIndex(r => r.n === 12)); })
+      .catch(() => { S.loading = false; });
+  }
+  const tmp = new THREE.Color(), lit = new THREE.Color(0xfff1cc), dim = new THREE.Color(0x2a2f3a), warm = new THREE.Color(0xffc24a), cool = new THREE.Color(0x7ff0f0);
+  let drawnAt = 0;
+  buildingUpdates.push(dt => {
+    if (!B1.g.visible) return;
+    load(); if (!S.data) return;
+    const near = player.floor === FI.b1 && Math.hypot(player.pos.x - CX, player.pos.z - WZ) < 14;
+    if (!near) return;
+    S.t += dt * (reduceMotion ? 0.5 : 1);
+    const r = R(), n = r.n, c = (n - 1) / 2, total = BUILD + SWEEP + HOLD;
+    if (S.t > total) { S.idle += 1; choose((S.k + 1) % S.data.results.length); return; }   // on to the next size by itself
+    const building = S.t < BUILD, phi = building ? 0 : Math.min(2 * Math.PI, (S.t - BUILD) / SWEEP * 2 * Math.PI);
+    // build: the centre lights first, then one step outward per CNOT layer
+    const reach = building ? (S.t / BUILD) * (Math.ceil(c) + 1) : 99;
+    for (let i = 0; i < n; i++) {
+      const d = Math.abs(i - c), on = d <= reach - 0.5;
+      beadMat[i].color.copy(on ? (building ? lit : tmp.copy(warm).lerp(cool, 0.5 + 0.5 * Math.cos(n * phi + r.phase_offset))) : dim);
+      const a = arrows[i]; a.material.opacity = building ? 0 : 0.95; a.rotation.y = phi;   // the measurement basis, turning in the X-Y plane
+      if (i && links[i - 1]) links[i - 1].material.color.set(Math.max(Math.abs(i - c), Math.abs(i - 1 - c)) <= reach - 0.5 ? 0x5ff0ff : 0x1f2a36);
+    }
+    if (S.t - drawnAt > 1 / 15 || S.t < drawnAt) { drawnAt = S.t; drawWave(phi, building ? 'build' : 'sweep'); }
+  });
+  const N_ = new THREE.Vector3(0, 0, -1);
+  const st = { id: 'ghz-beads', tap: true, mesh: wave.m, floor: FI.b1, info: { title: 'One shared state' }, center: new THREE.Vector3(CX, B1.y + 2.6, WZ), normal: N_, standOff: 4.6, pitch: 0.08,
+    actVerb: () => 'Next size', act: () => { if (S.data) choose((S.k + 1) % S.data.results.length); }, actLift: -1.3 };
+  setTimeout(() => hallActs.push(st), 0);   // hallActs is declared further down the script
+  B1.blocks.push({ x0: CX - 1.5, x1: CX + 1.5, z0: WZ - 0.5, z1: WZ });
+  return { stop: { exhibit: true, floor: FI.b1, center: new THREE.Vector3(10.35, B1.y + 2.8, WZ), normal: N_, standOff: 6.2, pitch: 0.06 }, S };
 })();
 /* ---------- The data wall ----------
    Six screens on the west wall (with the measurement record's two in a fourth column), behind the cryostat as you step out of the lift: what the live
@@ -5523,7 +5711,7 @@ const LIGHT_PATHS = (() => {
   { const A = L1.annex, zd = A.door.z, px = AI_LAB.x + 1.3;   // to the AI Workers room: across the lobby, through its doorway, then along the podiums
     add(FI.l1, -PATH_W.main / 2, zd, px, zd); add(FI.l1, px, zd, px, AI_LAB.zs[0] - 0.4); add(FI.l1, px, zd, px, AI_LAB.zs[AI_LAB.zs.length - 1] + 0.4); }
   { const E = L1.annexE; add(FI.l1, X, E.door.z, E.x1 - 6.2, E.door.z); }   // on from the lift branch, through the Entropy Room's doorway, down its aisle to the coin table
-  add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
+  add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6); add(FI.b1, B1.x1 - 4.2, 1.6, B1.x1 - 4.2, 5.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
   add(FI.l2, X, door, X, 1.4); add(FI.l2, X, 1.4, -3.6, 1.4); add(FI.l2, -3.6, 1.4, -5.6, 1.4); add(FI.l2, -4.6, 1.4, -4.6, -3.95);   // and along the Recluda devices add(FI.l2, -3.6, 1.4, -3.6, 3.3); add(FI.l2, 3.6, 1.4, 3.6, 3.3);
   add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front);
   add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, -7.3, 0, -7.3);
@@ -6784,6 +6972,7 @@ function hallTourStops() {
   // the experiments first (since 2026-12-06): the lab, then the Platform Wing; then Recluda, the ranges and the apps
   stops.push({ ...CRYO_STOP, line: 'B1 · The Cryostat Lab.', sub: 'Cooled to about 10 mK. The light rises from its chip.' });
   if (ATLAS.stop) stops.push({ ...ATLAS.stop, line: 'The chip atlas.', sub: 'Three real IBM processors, every qubit measured: how cold it runs, how long it holds a state.' });
+  if (GHZ.stop) stops.push({ ...GHZ.stop, line: 'How many qubits can share one state?', sub: 'Certified entanglement of up to 20 qubits on ibm_kingston, population and coherence both measured.' });
   stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
   for (const id of ['grover', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
@@ -7325,7 +7514,7 @@ function floorStops(i) {
   const out = [];
   if (i === FI.b2) { if (RECLUDA_WALL.stop) out.push(['About Recluda', RECLUDA_WALL.stop]); out.push(['Server rack', RACK_STOP], ['A VPN sign-in', SIGNIN_STOP], ['Install', INSTALL.stop]); }
   for (const id of ['b3', 'b4']) if (i === FI[id]) out.push(['Replay', RANGES[id].replay], ['How it works', RANGES[id].how], ['Scores', RANGES[id].scores]);
-  if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['QES-KX', KX_STOP]);
+  if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['One shared state', GHZ.stop], ['QES-KX', KX_STOP]);
   if (i === FI.l1) out.push(['Double slit', SLIT_STOP], ['Vee', AI_LAB.stops[0]], ['Dr. Z', AI_LAB.stops[1]], ['Clu', AI_LAB.stops[2]], ['Entropy Room', ENTROPY_ROOM.stops.coins]);
   if (i === FI.l3) out.push(['The byte tree', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
   for (const pt of paintings) if (pt.floor === i && !pt.mascot) out.push([pt.kiosk ? ABOUT.promptName : pt.p.name, pt]);
@@ -8937,6 +9126,7 @@ function veeDestination(id) {
     case 'dr-z': return AI_LAB.stops[1];
     case 'qes-kx': return KX_STOP;
     case 'chip-atlas': return ATLAS.stop;
+    case 'ghz': return GHZ.stop;
     case 'clu': return AI_LAB.stops[2];
     case 'entropy-room': return ENTROPY_ROOM.stops.coins;
     case 'loot-chest': return ENTROPY_ROOM.stops.loot;
