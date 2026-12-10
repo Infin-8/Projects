@@ -772,7 +772,7 @@ const WING_PROJECTS = [
       ['ONE STEP', 'The oracle flips the sign of the marked item\'s amplitude. The diffuser reflects every amplitude about their average, so the flipped one grows and the rest shrink.'],
       ['TOO FAR', 'Each step turns the state toward the answer. Past the best point it turns away again: 78.1% after one step, 94.5% after two, then only 33.0% after three.'],
       ['ON REAL HARDWARE', 'ibm_kingston, 6 Dec 2026, raw counts. Four items: 96.7% after one step, where a guess gets 25%. Eight: 71.8%, 83.4%, then 29.5%, the ideal\'s rise and fall. That is interference, measured.'],
-      ['WHAT LIMITS IT', 'Every step is built from two-qubit gates, each right about 99.7% of the time; swaps add more. Eight items, two steps: 37 gates. One error rate, about 0.33% a gate, tracks all 13 runs.'],
+      ['WHAT LIMITS IT', 'Each step is built from two-qubit gates; swaps add more. One rate, about 0.33% a gate, tracks all 13 runs. IBM rates the gates alone at 0.1 to 0.2%: waiting, crosstalk and readout make up the rest.'],
       ['WHERE CHIPS REACH TODAY', 'Best found: 96.7%, 83.4%, 62.0% and 32.3% for 4, 8, 16 and 32 items: 3.9× to 10.3× a random guess. Bigger searches need far more gates (518 for 32 items), so errors cap the result.'],
       ['WHAT COMES NEXT', 'Better gates: halve the error and a search affords about twice the gates. Error correction: Google showed in 2024 errors falling as a code grows. A real speed-up also needs quantum RAM.']],
     stack: 'Grover search · Qiskit · IBM Quantum ibm_kingston · raw counts',
@@ -2565,27 +2565,35 @@ const KX_STOP = (() => {
   return { exhibit: true, floor: FI.b1, center: new THREE.Vector3(KXX, B1.y + 1.7, KXZ), normal: new THREE.Vector3(-1, 0, 0), standOff: 4.8, pitch: 0.1 };
 })();
 
-/* ---------- The chip atlas (B1, east wall south of the lift; built 2026-11-26) ----------
-   Three real IBM Quantum processors, every working qubit measured at once by Quantum V^ (one job per chip, raw
-   counts, no mitigation): ibm_kingston, ibm_marrakesh and ibm_fez. On the wall, a chip plate carries one bead per
-   qubit in the chip's real lattice (Heron: rows of 16, joined by bridge qubits), coloured by the measurement on view;
-   beside it a panel says what the measurement means and computes, live from the data, the medians, the spread, the
-   temperature and a three-chip comparison. Tap the chip for the next measurement, the panel for the next chip.
-   Data: assets/chip-atlas-2026-11-26.json, made from the atlas runs (SteadyWatch quantum_computing/chip_atlas.py). */
+/* ---------- The chip atlas (B1, east wall south of the lift; built 2026-11-26, snapshots and IBM's gate map since 2026-12-10) ----------
+   Real IBM Quantum processors, every working qubit measured at once by Quantum V^ (one job per chip, raw counts, no
+   mitigation): ibm_kingston, ibm_marrakesh and ibm_fez. On the wall, a chip plate carries one bead per qubit in the
+   chip's real lattice (Heron: rows of 16, joined by bridge qubits), coloured by the measurement on view; beside it a
+   panel says what the measurement means and computes, live from the data, the medians, the spread, the temperature,
+   a comparison across chips and, once a chip has been measured more than once, its medians over time.
+   Each chip shows its latest snapshot. Two views join the six measurements:
+   - "How good its two-qubit gates are": every coupler coloured by IBM's own CZ error at the time of the snapshot
+     (IBM's calibration, not our measurement, and labelled so). This is the error that limits Grover Search on L3,
+     where one rate of about 0.33% a gate fits all 13 runs.
+   - "What changed since last time": each qubit's T1 against its own previous snapshot (only once there is one).
+   On ibm_kingston, violet rings mark the qubits Grover Search ran on (6 Dec 2026).
+   Tap the chip for the next view, the panel for the next chip.
+   Data: assets/chip-atlas.json, built by SteadyWatch quantum_computing/atlas_to_hall.py from every chip_atlas.py run
+   (and chip_calibration.py for IBM's figures). */
 const ATLAS = (() => {
   const WX = B1.x1 - 0.06, CY = 3.1, PLATE_Z = 0.7, PANEL_Z = 3.55, RY = -Math.PI / 2;   // on the east bay's wall, facing west, clear of the lift as you come from the cryostat
   const H_ = 6.62607015e-34, KB_ = 1.380649e-23;
-  const S = { data: null, chip: 0, prop: 0, fade: 1, loading: false };
+  const S = { data: null, list: [], hist: {}, chip: 0, prop: 0, fade: 1, loading: false };
   const INF = ['#000004', '#320a5e', '#781c6d', '#bc3754', '#ed6925', '#fbb61a', '#fcffa4'];
   const VIR = ['#440154', '#3b528b', '#21918c', '#5ec962', '#fde725'];
-  const DIV = ['#c0392b', '#e8826f', '#f2f2f2', '#7fa7e8', '#2b5fc0'];   // red: falls faster when watched, blue: slower
+  const DIV = ['#c0392b', '#e8826f', '#f2f2f2', '#7fa7e8', '#2b5fc0'];   // red: lower, blue: higher
   const ramp = (stops, t) => { t = Math.min(1, Math.max(0, t)); const k = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(k)); return new THREE.Color(stops[i]).lerp(new THREE.Color(stops[i + 1]), k - i); };
   const temp = (p, f) => p > 0 && p < 0.5 ? H_ * f / (KB_ * Math.log((1 - p) / p)) * 1e3 : null;
   const PROPS = [
-    { i: 2, name: 'How warm it sits', unit: 'share of the time found excited', fmt: v => (v * 100).toFixed(2) + '%', stops: INF,
-      text: 'Left alone, a qubit should sit in 0. Read twice to separate real excitations from misreads: a few tenths of a percent are excited by the heat around them.' },
+    { i: 2, name: 'How cold it runs', unit: 'share of the time found excited', fmt: v => (v * 100).toFixed(2) + '%', stops: INF,
+      text: 'Left alone, a qubit should sit in 0. Read twice to separate real excitations from misreads: only a few tenths of a percent are excited, by the faint heat still around it.' },
     { i: 3, name: 'How long it holds a step up', unit: 'T1, energy decay time', fmt: v => v.toFixed(0) + ' µs', stops: VIR,
-      text: 'Put it in 1 and wait. T1 is how long it holds the step before it gives the energy back. Every bead is its own measurement.' },
+      text: 'Put it in 1 and wait. T1 is how long it holds the step before giving the energy back: hundreds of microseconds here, time for thousands of gates. Every bead is its own measurement.' },
     { i: 4, name: 'Does watching make it fall?', unit: 'T1 watched every 20 µs ÷ T1 left alone', fmt: v => v.toFixed(2) + '×', stops: DIV, fixed: [0.6, 1.4],
       text: 'Red beads fall faster when watched. At any moment about one qubit in eight does, a different few each time, on every chip.' },
     { i: 5, name: 'What one look costs', unit: 'prepared in 1, not read 1 twice in a row', fmt: v => (v * 100).toFixed(1) + '%', stops: INF,
@@ -2594,17 +2602,28 @@ const ATLAS = (() => {
       text: 'A mix of 0 and 1 beats like a tiny oscillating charge. T2* is how long the beat stays in step before noise smears it out.' },
     { i: 7, name: 'The beat, rescued', unit: 'T2 with one echo flip', fmt: v => v.toFixed(0) + ' µs', stops: VIR,
       text: 'Flip the qubit halfway and slow noise undoes itself. On every chip, almost every qubit holds its beat longer this way than without the flip.' },
+    { cz: true, name: 'How good its two-qubit gates are', unit: 'CZ gate error per link · IBM\'s calibration', fmt: v => (v * 100).toFixed(2) + '%', stops: VIR, invert: true,
+      text: 'Each link is a gate that entangles two neighbours, right more than 99% of the time. Brighter is better. Every algorithm is built from these, and their small errors add up: this is what limits Grover Search on L3.' },
+    { change: true, name: 'What changed since last time', unit: 'T1 now ÷ T1 at the previous snapshot', fmt: v => v.toFixed(2) + '×', stops: DIV, fixed: [0.6, 1.4],
+      text: 'Each qubit against itself at the chip\'s previous snapshot. Blue holds its state longer now, red shorter. Chips are re-tuned and tiny defects wander, so no two snapshots match.' },
   ];
+  const prevOf = c => { const h = S.hist[c.backend] || []; const k = h.indexOf(c); return k > 0 ? h[k - 1] : null; };
+  const usable = (P, c) => P.change ? !!prevOf(c) : P.cz ? !!c.cz : true;
+  const row = (c, q) => c.byQ.get(q);
+  const ok = r => r && r[1];
+  const ratio = (c, q, p) => { const a = row(c, q), b = row(p, q); return ok(a) && ok(b) && a[3] && b[3] ? a[3] / b[3] : null; };
 
-  // the plate: a dark slab with a gold rim; beads and couplers are added when the data arrives
+  // the plate: a dark slab with a gold rim; beads, couplers and links are added when the data arrives
   const g = new THREE.Group(); g.position.set(WX, CY, PLATE_Z); g.rotation.y = RY; B1.g.add(g);
   const PW = 2.8, PHh = 2.6, U = 0.16;   // plate size, lattice spacing
   const plate = new THREE.Mesh(new THREE.BoxGeometry(PW, PHh, 0.06), new THREE.MeshStandardMaterial({ color: 0x0b0f18, metalness: 0.6, roughness: 0.4 }));
   plate.position.z = 0.03; g.add(plate);
   const rim = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(PW, PHh, 0.06)), new THREE.LineBasicMaterial({ color: 0xd9a441 })); rim.position.z = 0.03; g.add(rim);
-  let beads = null, lines = null, xs = [];
+  let beads = null, lines = null, links = null, rings = null;
   const beadGeo = new THREE.SphereGeometry(0.042, 14, 10), beadMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const lineMat = new THREE.LineBasicMaterial({ color: 0x3fe0e0, transparent: true, opacity: 0.25 });
+  const linkGeo = new THREE.BoxGeometry(1, 0.034, 0.02), linkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const ringGeo = new THREE.RingGeometry(0.058, 0.074, 24), ringMat = new THREE.MeshBasicMaterial({ color: 0xa78bfa, side: THREE.DoubleSide });
   const capC = mk(1024, 96), capP = capC.getContext('2d'), capT = new THREE.CanvasTexture(capC);
   const cap = new THREE.Mesh(new THREE.PlaneGeometry(PW, PW * 96 / 1024), new THREE.MeshBasicMaterial({ map: capT, transparent: true }));
   cap.position.set(0, PHh / 2 + 0.2, 0.01); g.add(cap);
@@ -2616,79 +2635,113 @@ const ATLAS = (() => {
   panel.position.set(WX, CY, PANEL_Z); panel.rotation.y = RY; B1.g.add(panel);
   glassFrame(B1.g, PNW, PNH, WX - 0.02, CY, PANEL_Z, RY, 0.06, 0.06);
 
-  const chipVals = (c, P) => c.q.filter(r => r[1] && r[P.i] != null).map(r => r[P.i]).sort((a, b) => a - b);
   const pct = (v, p) => v.length ? v[Math.min(v.length - 1, Math.max(0, Math.round(p / 100 * (v.length - 1))))] : null;
+  function vals(c, P) {   // every value on view for one chip, sorted (couplers for the gate map, healthy qubits otherwise)
+    if (P.cz) return c.cz ? Object.values(c.cz).sort((a, b) => a - b) : [];
+    if (P.change) { const p = prevOf(c); return p ? c.q.map(r => ratio(c, r[0], p)).filter(x => x != null).sort((a, b) => a - b) : []; }
+    return c.q.filter(r => r[1] && r[P.i] != null).map(r => r[P.i]).sort((a, b) => a - b);
+  }
+  const chip = () => S.list[S.chip];
+  const at = (c, q) => { const p = c.coords[q]; return new THREE.Vector3((p[0] - 15 / 2) * U, (14 / 2 - p[1]) * U, 0.075); };
 
   function buildChip() {
-    const c = S.data.chips[S.chip];
-    if (beads) { g.remove(beads); beads.geometry !== beadGeo && beads.geometry.dispose(); }
-    if (lines) { g.remove(lines); lines.geometry.dispose(); }
-    const co = c.coords, maxX = 15, maxY = 14;
-    const at = q => { const p = co[q]; return new THREE.Vector3((p[0] - maxX / 2) * U, (maxY / 2 - p[1]) * U, 0.075); };
-    const lp = []; for (const [a, b] of c.edges) { const A = at(a), B = at(b); lp.push(A.x, A.y, 0.065, B.x, B.y, 0.065); }
+    const c = chip();
+    for (const o of [beads, lines, links, rings]) if (o) { g.remove(o); if (o.geometry !== beadGeo && o.geometry !== linkGeo && o.geometry !== ringGeo) o.geometry.dispose(); if (o.dispose) o.dispose(); }
+    const lp = []; for (const [a, b] of c.edges) { const A = at(c, a), B = at(c, b); lp.push(A.x, A.y, 0.065, B.x, B.y, 0.065); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
     lines = new THREE.LineSegments(lg, lineMat); g.add(lines);
-    beads = new THREE.InstancedMesh(beadGeo, beadMat, c.num_qubits); xs = [];
-    const m = new THREE.Matrix4(), seen = new Set(c.q.map(r => r[0]));
+    // the gate map's links: a bar along each coupler, shown only in that view
+    const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), zA = new THREE.Vector3(0, 0, 1), sc = new THREE.Vector3();
+    links = new THREE.InstancedMesh(linkGeo, linkMat, c.edges.length); links.visible = false;
+    c.edges.forEach(([a, b], k) => {
+      const A = at(c, a), B = at(c, b), mid = A.clone().add(B).multiplyScalar(0.5); mid.z = 0.07;
+      qt.setFromAxisAngle(zA, Math.atan2(B.y - A.y, B.x - A.x)); sc.set(A.distanceTo(B) - 0.07, 1, 1);
+      m.compose(mid, qt, sc); links.setMatrixAt(k, m); links.setColorAt(k, new THREE.Color('#2a2f3a'));
+    });
+    links.instanceMatrix.needsUpdate = true; g.add(links);
+    beads = new THREE.InstancedMesh(beadGeo, beadMat, c.num_qubits);
     for (let q = 0; q < c.num_qubits; q++) {
-      const p = at(q), r = c.q.find(x => x[0] === q), small = !r || !r[1];
-      m.makeScale(small ? 0.55 : 1, small ? 0.55 : 1, small ? 0.55 : 1); m.setPosition(p); beads.setMatrixAt(q, m);
-      beads.setColorAt(q, new THREE.Color(seen.has(q) ? '#59606e' : '#2a2f3a'));
+      const r = row(c, q), small = !r || !r[1];
+      m.makeScale(small ? 0.55 : 1, small ? 0.55 : 1, small ? 0.55 : 1); m.setPosition(at(c, q)); beads.setMatrixAt(q, m);
+      beads.setColorAt(q, new THREE.Color(r ? '#59606e' : '#2a2f3a'));
     }
     beads.instanceMatrix.needsUpdate = true; g.add(beads);
+    // Grover Search's qubits, ringed in violet on the chip it ran on
+    const G = S.data.grover, gq = G && G.backend === c.backend ? [...new Set(G.runs.flatMap(r => r.qubits))] : [];
+    rings = new THREE.InstancedMesh(ringGeo, ringMat, Math.max(1, gq.length)); rings.count = gq.length;
+    gq.forEach((q, k) => { const p = at(c, q); p.z = 0.08; m.makeTranslation(p.x, p.y, p.z); rings.setMatrixAt(k, m); });
+    rings.instanceMatrix.needsUpdate = true; g.add(rings);
   }
   const target = [], current = [];
   function colour() {
-    const c = S.data.chips[S.chip], P = PROPS[S.prop], v = chipVals(c, P);
+    const c = chip(), P = PROPS[S.prop], v = vals(c, P);
     const lo = P.fixed ? P.fixed[0] : pct(v, 5), hi = P.fixed ? P.fixed[1] : pct(v, 95);
+    const tone = x => { const t = (x - lo) / Math.max(1e-12, hi - lo); return ramp(P.stops, P.invert ? 1 - t : t); };
+    const p = prevOf(c);
     for (let q = 0; q < c.num_qubits; q++) {
-      const r = c.q.find(x => x[0] === q);
-      target[q] = (!r || !r[1] || r[P.i] == null) ? new THREE.Color('#3a404c') : ramp(P.stops, (r[P.i] - lo) / Math.max(1e-9, hi - lo));
-      if (!current[q]) current[q] = target[q].clone();
+      const r = row(c, q);
+      let col;
+      if (P.cz) col = new THREE.Color(ok(r) ? '#59606e' : '#3a404c');   // the links carry the colour; the beads step back
+      else if (P.change) { const x = p ? ratio(c, q, p) : null; col = x == null ? new THREE.Color('#3a404c') : tone(x); }
+      else col = (!ok(r) || r[P.i] == null) ? new THREE.Color('#3a404c') : tone(r[P.i]);
+      target[q] = col; if (!current[q]) current[q] = col.clone();
     }
+    links.visible = !!P.cz; lines.visible = !P.cz;
+    if (P.cz && c.cz) { c.edges.forEach(([a, b], k) => { const e = c.cz[`${Math.min(a, b)}-${Math.max(a, b)}`]; links.setColorAt(k, e == null ? new THREE.Color('#2a2f3a') : tone(e)); }); links.instanceColor.needsUpdate = true; }
     S.fade = 0; drawPanel(lo, hi, v); drawCap();
   }
   function drawCap() {
-    const c = S.data.chips[S.chip], P = PROPS[S.prop], p = capP;
+    const c = chip(), P = PROPS[S.prop], p = capP;
     p.clearRect(0, 0, 1024, 96); p.textAlign = 'center';
-    p.fillStyle = '#f1e6cf'; p.font = '46px "Young Serif", Georgia, serif'; p.fillText(`${c.backend} · ${P.name}`, 512, 62);
+    let fs = 46; do { p.font = `${fs}px "Young Serif", Georgia, serif`; } while (p.measureText(`${c.backend} · ${P.name}`).width > 1000 && --fs > 24);
+    p.fillStyle = '#f1e6cf'; p.fillText(`${c.backend} · ${P.name}`, 512, 62);
     capT.needsUpdate = true;
   }
+  const day = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase();
   function drawPanel(lo, hi, v) {
-    const c = S.data.chips[S.chip], P = PROPS[S.prop], p = pp;
+    const c = chip(), P = PROPS[S.prop], p = pp;
     p.fillStyle = '#060a12'; p.fillRect(0, 0, 1024, 1200); p.strokeStyle = 'rgba(63,224,224,0.6)'; p.lineWidth = 3; p.strokeRect(6, 6, 1012, 1188);
     p.textAlign = 'left';
-    p.fillStyle = '#5ff0ff'; p.font = '600 26px "IBM Plex Mono", monospace'; p.fillText('CHIP ATLAS · THREE REAL QUANTUM PROCESSORS', 52, 74);
-    p.fillStyle = '#f1e6cf'; p.font = '60px "Young Serif", Georgia, serif'; p.fillText(P.name, 52, 150);
+    p.fillStyle = '#5ff0ff'; p.font = '600 26px "IBM Plex Mono", monospace'; p.fillText(`CHIP ATLAS · ${S.list.length} REAL QUANTUM PROCESSORS`, 52, 74);
+    p.fillStyle = '#f1e6cf'; let ns = 60; do { p.font = `${ns}px "Young Serif", Georgia, serif`; } while (p.measureText(P.name).width > 920 && --ns > 30); p.fillText(P.name, 52, 150);
     p.fillStyle = '#8e99b0'; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(P.unit.toUpperCase(), 52, 192);
     p.fillStyle = '#c9d2e3'; p.font = '30px "IBM Plex Sans", sans-serif'; let y = wrapText(p, P.text, 52, 250, 920, 42);
-    // the colour scale
+    // the colour scale (for the gate map, low error is the bright end)
     y += 30; const BW = 920;
-    for (let k = 0; k < BW; k++) { p.fillStyle = '#' + ramp(P.stops, k / BW).getHexString(); p.fillRect(52 + k, y, 1, 28); }
-    p.fillStyle = '#c9d2e3'; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(P.fmt(lo), 52, y + 62); p.textAlign = 'right'; p.fillText(P.fmt(hi), 52 + BW, y + 62); p.textAlign = 'left';
+    for (let k = 0; k < BW; k++) { p.fillStyle = '#' + ramp(P.stops, P.invert ? 1 - k / BW : k / BW).getHexString(); p.fillRect(52 + k, y, 1, 28); }
+    p.fillStyle = '#c9d2e3'; p.font = '600 24px "IBM Plex Mono", monospace';
+    if (lo != null) { p.fillText(P.fmt(lo), 52, y + 62); p.textAlign = 'right'; p.fillText(P.fmt(hi), 52 + BW, y + 62); p.textAlign = 'left'; }
     // this chip, computed from the data
     const med = pct(v, 50); y += 130;
-    p.fillStyle = '#8e99b0'; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText(`${c.backend.toUpperCase()} · ${v.length} HEALTHY QUBITS OF ${c.num_qubits}`, 52, y);
-    p.fillStyle = '#ffc24a'; p.font = '600 72px "IBM Plex Mono", monospace'; p.fillText(P.fmt(med), 52, y + 84);
+    p.fillStyle = '#8e99b0'; p.font = '600 24px "IBM Plex Mono", monospace';
+    p.fillText(P.cz ? `${c.backend.toUpperCase()} · ${v.length} LINKS · ${day(c.run_at)}` : `${c.backend.toUpperCase()} · ${c.q.filter(r => r[1]).length} HEALTHY QUBITS OF ${c.num_qubits} · ${day(c.run_at)}`, 52, y);
+    p.fillStyle = '#ffc24a'; p.font = '600 72px "IBM Plex Mono", monospace'; p.fillText(med == null ? '—' : P.fmt(med), 52, y + 84);
     p.fillStyle = '#c9d2e3'; p.font = '28px "IBM Plex Sans", sans-serif';
-    let note = `the median · most qubits between ${P.fmt(pct(v, 10))} and ${P.fmt(pct(v, 90))}`;
-    if (P.i === 2) { const t0 = temp(med, 4.5e9), t1 = temp(med, 5.2e9); if (t0 && t1) note = `the median: a bath of about ${t0.toFixed(0)}–${t1.toFixed(0)} mK, several times warmer than the ~10 mK coldest plate of a dilution fridge`; }
+    let note = med == null ? 'not measured for this snapshot' : `the median · most between ${P.fmt(pct(v, 10))} and ${P.fmt(pct(v, 90))}`;
+    if (P.i === 2 && med) { const t0 = temp(med, 4.5e9), t1 = temp(med, 5.2e9); if (t0 && t1) note = `the median: a bath of about ${t0.toFixed(0)}–${t1.toFixed(0)} mK, some ${Math.round(2700 / t1)} times colder than deep space (2.7 K)`; }
     if (P.i === 4) { const n = v.filter(x => x < 0.8).length; note = `${n} of ${v.length} fall clearly faster when watched (below 0.8×)`; }
+    if (P.cz && med) note = `the median: right ${(100 - med * 100).toFixed(2)}% of the time${c.backend === 'ibm_kingston' ? '. Grover Search\'s results fit about 0.33% a gate: waiting, crosstalk and readout add to the gates\' own error' : ''}`;
+    if (P.change && med) { const pr = prevOf(c), up = v.filter(x => x > 1.2).length, dn = v.filter(x => x < 0.8).length; note = `the median against ${day(pr.run_at)} · ${up} qubits clearly longer, ${dn} clearly shorter`; }
     y = wrapText(p, note, 52, y + 132, 920, 38);
-    // the three chips side by side
-    y += 34; p.fillStyle = '#8e99b0'; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText('THE SAME MEASUREMENT, ALL THREE CHIPS (MEDIAN)', 52, y);
-    S.data.chips.forEach((ch, k) => {
-      const vv = chipVals(ch, P), yy = y + 52 + k * 46;
+    // the chips side by side
+    y += 34; p.fillStyle = '#8e99b0'; p.font = '600 24px "IBM Plex Mono", monospace'; p.fillText('THE SAME VIEW, EVERY CHIP (MEDIAN, ITS LATEST SNAPSHOT)', 52, y);
+    S.list.forEach((ch, k) => {
+      const vv = vals(ch, P), yy = y + 52 + k * 46, mv = pct(vv, 50);
       p.fillStyle = k === S.chip ? '#5ff0ff' : '#c9d2e3'; p.font = `${k === S.chip ? 600 : 400} 28px "IBM Plex Mono", monospace`;
-      p.fillText(ch.backend, 52, yy); p.textAlign = 'right'; p.fillText(P.fmt(pct(vv, 50)), 972, yy); p.textAlign = 'left';
+      p.fillText(`${ch.backend} · ${day(ch.run_at)}`, 52, yy); p.textAlign = 'right'; p.fillText(mv == null ? '—' : P.fmt(mv), 972, yy); p.textAlign = 'left';
     });
-    y += 52 + 3 * 46 + 20;
+    y += 52 + S.list.length * 46 + 20;
     p.fillStyle = '#5b6680'; p.font = '600 20px "IBM Plex Mono", monospace';
-    p.fillText(`JOB ${c.job_id} · ${c.run_at.replace('T', ' ').replace('+00:00', ' UTC')}`, 52, y);
-    p.fillText('RAW COUNTS, NO MITIGATION · GREY: FILTERED OUT AS UNHEALTHY', 52, y + 32);
-    p.fillText('EACH QUBIT DRIFTS BY TENS OF PERCENT WITHIN HOURS', 52, y + 64);
+    p.fillText(`JOB ${c.job_id} · ${c.run_at.replace('T', ' ').replace('+00:00', ' UTC')}`, 52, y); y += 32;
+    p.fillText(P.cz ? `IBM'S OWN FIGURES, NOT OUR MEASUREMENT · UPDATED ${c.cz_updated} UTC` : 'RAW COUNTS, NO MITIGATION · GREY: FILTERED OUT AS UNHEALTHY', 52, y); y += 32;
+    // over time: this chip's median at each snapshot
+    const h = S.hist[c.backend] || [];
+    if (!P.cz && !P.change && h.length > 1) { p.fillStyle = '#8ea2ff'; p.fillText('OVER TIME: ' + h.slice(-4).map(s => `${day(s.run_at)} ${P.fmt(pct(vals(s, P), 50))}`).join(' → '), 52, y); }
+    else p.fillText(h.length > 1 ? `${h.length} SNAPSHOTS OF THIS CHIP · QUBITS DRIFT WITHIN HOURS` : 'ONE SNAPSHOT SO FAR · QUBITS DRIFT WITHIN HOURS, SO IT WILL BE RE-MEASURED', 52, y);
+    y += 32;
+    if (S.data.grover && S.data.grover.backend === c.backend) { p.fillStyle = '#a78bfa'; p.fillText('VIOLET RINGS: THE QUBITS GROVER SEARCH RAN ON (L3, 6 DEC)', 52, y); }
     p.fillStyle = '#ffc24a'; p.font = '600 24px "IBM Plex Mono", monospace';
-    p.fillText(`${coarseTap()} THE CHIP: NEXT MEASUREMENT · THIS PANEL: NEXT CHIP`, 52, 1160);
+    p.fillText(`${coarseTap()} THE CHIP: NEXT VIEW · THIS PANEL: NEXT CHIP`, 52, 1160);
     ptex.needsUpdate = true;
   }
   const coarseTap = () => matchMedia('(pointer: coarse)').matches ? 'TAP' : 'CLICK';
@@ -2700,8 +2753,15 @@ const ATLAS = (() => {
   idle('Loading the measurements…');
   function load() {
     if (S.data || S.loading) return; S.loading = true;
-    fetch('assets/chip-atlas-2026-11-26.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(d => { S.data = d; buildChip(); colour(); })
+    fetch('assets/chip-atlas.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(d => {
+        // every run of each chip, oldest first; the plate shows each chip's latest
+        for (const s of d.snapshots) for (const c of s.chips) { c.byQ = new Map(c.q.map(r => [r[0], r])); (S.hist[c.backend] ||= []).push(c); }
+        for (const h of Object.values(S.hist)) h.sort((a, b) => a.run_at.localeCompare(b.run_at));
+        const order = ['ibm_kingston', 'ibm_marrakesh', 'ibm_fez'];
+        S.list = Object.values(S.hist).map(h => h[h.length - 1]).sort((a, b) => (order.indexOf(a.backend) + 1 || 99) - (order.indexOf(b.backend) + 1 || 99));
+        S.data = d; buildChip(); colour();
+      })
       .catch(() => { S.loading = false; idle('The measurements did not load. Step back in to try again.'); });
   }
   buildingUpdates.push(dt => {
@@ -2709,10 +2769,11 @@ const ATLAS = (() => {
     load();
     if (!beads || S.fade >= 1) return;
     S.fade = Math.min(1, S.fade + dt / (reduceMotion ? 0.01 : 0.7));
-    const c = S.data.chips[S.chip];
+    const c = chip();
     for (let q = 0; q < c.num_qubits; q++) { if (!target[q]) continue; current[q].lerp(target[q], Math.min(1, S.fade * 1.6)); beads.setColorAt(q, current[q]); }
     beads.instanceColor.needsUpdate = true;
   });
+  const nextProp = () => { const c = chip(); for (let k = 1; k <= PROPS.length; k++) { const j = (S.prop + k) % PROPS.length; if (usable(PROPS[j], c)) return j; } return 0; };
   const N_ = new THREE.Vector3(-1, 0, 0);
   const act = (id, title, verb, mesh, z, fn) => {
     const st = { id, tap: true, mesh, floor: FI.b1, info: { title }, center: new THREE.Vector3(WX, B1.y + CY, z), normal: N_, standOff: 4.4, pitch: 0.08,
@@ -2720,8 +2781,12 @@ const ATLAS = (() => {
     setTimeout(() => hallActs.push(st), 0);   // hallActs is declared further down the script
     return st;
   };
-  const chipSt = act('atlas-chip', 'Chip atlas', 'Next measurement', plate, PLATE_Z, () => { S.prop = (S.prop + 1) % PROPS.length; colour(); });
-  act('atlas-panel', 'Chip atlas', 'Next chip', panel, PANEL_Z, () => { S.chip = (S.chip + 1) % S.data.chips.length; current.length = 0; buildChip(); colour(); });
+  act('atlas-chip', 'Chip atlas', 'Next view', plate, PLATE_Z, () => { S.prop = nextProp(); colour(); });
+  act('atlas-panel', 'Chip atlas', 'Next chip', panel, PANEL_Z, () => {
+    S.chip = (S.chip + 1) % S.list.length; current.length = 0; buildChip();
+    if (!usable(PROPS[S.prop], chip())) S.prop = 0;
+    colour();
+  });
   return { stop: { exhibit: true, floor: FI.b1, center: new THREE.Vector3(WX, B1.y + CY, (PLATE_Z + PANEL_Z) / 2), normal: N_, standOff: 5.6, pitch: 0.06 }, S };
 })();
 /* ---------- The data wall ----------
