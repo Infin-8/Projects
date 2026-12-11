@@ -2565,6 +2565,50 @@ const KX_STOP = (() => {
   return { exhibit: true, floor: FI.b1, center: new THREE.Vector3(KXX, B1.y + 1.7, KXZ), normal: new THREE.Vector3(-1, 0, 0), standOff: 4.8, pitch: 0.1 };
 })();
 
+/* ---------- Quantum attacks on QES-KX (B1, east wall between QES-KX and the chip atlas; built 2026-12-10) ----------
+   What would a large quantum computer break in the key exchange beside it? Shor's algorithm breaks X25519 (elliptic-curve
+   discrete logs) but has no known attack on ML-KEM-768 (lattices); Grover search only halves a secret's bits. The final
+   key is HKDF-SHA256 of BOTH shared secrets (zero_trust_key_exchange.py), so it stays safe while ML-KEM holds, and
+   authentication is HMAC-SHA256 under a pre-shared secret: symmetric, no signatures for Shor to forge. Since 2026-12-10
+   the code requires 32 bytes or more (it accepted 16), which keeps a 2^128 margin against Grover. */
+const QATTACK_STOP = (() => {
+  const WX = B1.x1 - 0.06, Z = -3.4, CY = 2.9, RY = -Math.PI / 2, W = 2.5;
+  const c = mk(1024, 1320), p = c.getContext('2d');
+  p.fillStyle = '#060a12'; p.fillRect(0, 0, 1024, 1320); p.strokeStyle = 'rgba(63,224,224,0.6)'; p.lineWidth = 3; p.strokeRect(6, 6, 1012, 1308);
+  p.textAlign = 'left'; p.fillStyle = '#5ff0ff'; p.font = '600 26px "IBM Plex Mono", monospace'; p.fillText('QUANTUM ATTACKS · THE KEY EXCHANGE BESIDE THIS', 52, 74);
+  p.fillStyle = '#f1e6cf'; p.font = '54px "Young Serif", Georgia, serif'; p.fillText('What would a quantum', 52, 148); p.fillText('computer break?', 52, 210);
+  p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif';
+  let y = wrapText(p, "Shor's algorithm breaks the maths behind today's public keys, exponentially fast. Grover search speeds up guessing a secret, but only by a square root. Both need large error-corrected machines.", 52, 262, 920, 36);
+  const RED = '#ff8a7e', GREEN = '#6dffa8', GOLD = '#ffc24a';
+  const rows = [
+    ['X25519', 'the classical half', ['Broken', RED, 'on a large error-corrected machine'], ['Not the attack', '#8e99b0', 'Shor is']],
+    ['ML-KEM-768', 'the post-quantum half', ['No known attack', GREEN, 'built on lattices, not discrete logs'], ['Generic only', GREEN, 'NIST category 3']],
+    ['The final key', 'HKDF of both secrets', ['Safe', GREEN, 'while ML-KEM-768 holds'], ['2^256 → 2^128', GREEN, 'still out of reach']],
+    ['Authentication', 'HMAC, pre-shared secret', ['Nothing to forge', GREEN, 'no signatures, symmetric only'], ['Halves its bits', GREEN, 'a 32-byte minimum: 2^128']],
+  ];
+  y += 28;
+  p.fillStyle = '#8e99b0'; p.font = '600 22px "IBM Plex Mono", monospace'; p.fillText('SHOR', 400, y); p.fillText('GROVER', 720, y); y += 20;
+  for (const [name, sub, sh, gr] of rows) {
+    p.strokeStyle = '#1f2a36'; p.lineWidth = 2; p.beginPath(); p.moveTo(52, y); p.lineTo(972, y); p.stroke(); y += 46;
+    p.fillStyle = '#f1e6cf'; p.font = '600 28px "IBM Plex Mono", monospace'; p.fillText(name, 52, y);
+    p.fillStyle = '#8e99b0'; p.font = '22px "IBM Plex Sans", sans-serif'; p.fillText(sub, 52, y + 34);
+    for (const [[t, col, note], x] of [[sh, 400], [gr, 720]]) {
+      p.fillStyle = col; p.font = '600 26px "IBM Plex Sans", sans-serif'; p.fillText(t, x, y);
+      p.fillStyle = '#c9d2e3'; p.font = '21px "IBM Plex Sans", sans-serif'; wrapText(p, note, x, y + 32, x === 400 ? 300 : 250, 26);
+    }
+    y += 88;
+  }
+  p.strokeStyle = '#1f2a36'; p.beginPath(); p.moveTo(52, y); p.lineTo(972, y); p.stroke();
+  p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif';
+  y = wrapText(p, 'Why two halves? Traffic recorded today could be decrypted once a large quantum computer exists. The post-quantum half stops that; the classical half still stands if a flaw is ever found in the newer maths.', 52, y + 48, 920, 36);
+  y = wrapText(p, "How far off? Shor on RSA-2048 needs roughly a million noisy qubits running for about a week (Gidney, 2025). Today's chips have about 156, and Grover on L3 shows how fast their errors add up.", 52, y + 14, 920, 36);
+  p.fillStyle = '#5b6680'; p.font = '600 19px "IBM Plex Mono", monospace'; p.fillText('ML-KEM-768: NIST FIPS 203 · X25519: RFC 7748 · HKDF-SHA256 OF BOTH SHARED SECRETS', 52, 1286);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W * 1320 / 1024), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+  m.position.set(WX, CY, Z); m.rotation.y = RY; B1.g.add(m); m.translateZ(0.06);
+  glassFrame(B1.g, W, W * 1320 / 1024, m.position.x, CY, m.position.z, RY, 0.06, 0.06);
+  return { exhibit: true, floor: FI.b1, center: new THREE.Vector3(WX, B1.y + CY, Z), normal: new THREE.Vector3(-1, 0, 0), standOff: 4.2, pitch: 0.06 };
+})();
+
 /* ---------- The chip atlas (B1, east wall south of the lift; built 2026-11-26, snapshots and IBM's gate map since 2026-12-10) ----------
    Real IBM Quantum processors, every working qubit measured at once by Quantum V^ (one job per chip, raw counts, no
    mitigation): ibm_kingston, ibm_marrakesh and ibm_fez. On the wall, a chip plate carries one bead per qubit in the
@@ -5694,6 +5738,162 @@ void main() {
   });
 }
 
+/* ---------- One memory, two ways (L3, the west wall south of Grover Search; built 2026-12-10) ----------
+   Grover search over real data needs a quantum memory: one that can be read at every address at once. On ibm_kingston
+   (10 Dec 2026) the same 4-cell memory was built two ways and tested on every stored pattern (raw counts):
+   - as a read-only memory, the data written into the circuit as gates (job dcdhn7597ukc738r6pbg, 0–10 CZ per query);
+   - as a bucket-brigade QRAM, quantum routers (controlled swaps) carrying each query to its cell and back, the design
+     that could scale (job dcdi7c7amn1s73aq6kfg, about 227 CZ per query).
+   On the wall, facing east:
+   - left: the router tree in 3D. The address goes in as a superposition, the query splits at every router and reaches
+     all four cells at once (the byte tree overhead sends one address down one path); cells holding a 1 flash and colour
+     the query that touched them; everything routes back and merges. Under it, what the hardware answered for the stored
+     pattern: one query + interference (linear patterns), Grover's search (one 1), or the even spread (the rest), with the
+     read-only memory, the routers and a single classical read side by side;
+   - right: the comparison: read, one query and Grover for both memories, the gates each costs, and the shots where every
+     router came back clean (an error flag the routers carry for free).
+   E (or a tap) at the tree: the next stored pattern.
+   Data: assets/quantum-memory-ibm-kingston-2026-12-10.json, from quantumv.dev's QROM_IBM_KINGSTON paper data. */
+const QMEM = (() => {
+  const F = FLOORS[FI.l3], WX = F.x0 + 0.06, RY = Math.PI / 2, TX = WX + 0.5;   // the west wall, facing east; the tree stands off it
+  const S = { data: null, loading: false, k: 1, t: 0 };   // k: the stored pattern on view (starts at 1000: one 1, so Grover shows)
+  const GOLD = '#ffc24a', CYAN = '#3fe0e0', GREY = '#8e99b0', AMBER = 0xffc24a;
+  const plane = (c, w, y, z) => {
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * c.height / c.width), new THREE.MeshBasicMaterial({ map: t }));
+    m.position.set(WX, y, z); m.rotation.y = RY; F.g.add(m); m.translateZ(0.06);
+    glassFrame(F.g, w, w * c.height / c.width, m.position.x, y, z, RY, 0.06, 0.06);
+    return { m, t, g: c.getContext('2d') };
+  };
+  const panel = plane(mk(1024, 1180), 2.3, 2.75, 0.15);
+  const strip = plane(mk(1024, 330), 2.7, 1.3, 3.4);
+  const hc = mk(2048, 220), hg = hc.getContext('2d');
+  hg.textAlign = 'center'; hg.fillStyle = CYAN; hg.font = '600 44px "IBM Plex Mono", monospace'; hg.fillText('A QUANTUM MEMORY · IBM_KINGSTON · 10 DEC 2026 · RAW COUNTS', 1024, 70);
+  hg.fillStyle = '#f1e6cf'; hg.font = '104px "Young Serif", Georgia, serif'; hg.fillText('One memory, two ways', 1024, 182);
+  const head = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4 * 220 / 2048), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true }));
+  head.position.set(WX, 4.95, 1.85); head.rotation.y = RY; head.translateZ(0.05); F.g.add(head);
+
+  // the router tree: root (address bit a1), two routers (a0), four cells; cell a = a0 + 2·a1, cell 0 on the viewer's left (+z)
+  const NODE = { root: [4.15, 3.4], r0: [3.35, 4.2], r1: [3.35, 2.6], c0: [2.5, 4.6], c1: [2.5, 3.8], c2: [2.5, 3.0], c3: [2.5, 2.2] };
+  const P = k => new THREE.Vector3(TX, NODE[k][0], NODE[k][1]);
+  const EDGES = [['root', 'r0'], ['root', 'r1'], ['r0', 'c0'], ['r0', 'c1'], ['r1', 'c2'], ['r1', 'c3']];
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0x1f3a46 });
+  for (const [a, b] of EDGES) {
+    const A = P(a), B = P(b), len = A.distanceTo(B);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 6), edgeMat);
+    m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); F.g.add(m);
+  }
+  const routerMat = new THREE.MeshBasicMaterial({ color: 0x5ff0ff, transparent: true, opacity: 0.85 });
+  const routers = ['root', 'r0', 'r1'].map(k => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), routerMat.clone()); m.position.copy(P(k)); F.g.add(m); return m; });
+  const rlab = textSprite([['ROUTERS: CONTROLLED SWAPS', '600 30px "IBM Plex Mono", monospace', CYAN]], 1024, 80, 1.6); rlab.position.set(TX, 4.55, 3.4); F.g.add(rlab);
+  const cells = [0, 1, 2, 3].map(i => {
+    const c = mk(256, 256), t = new THREE.CanvasTexture(c);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.34), [0, 1, 2, 3, 4, 5].map(f => new THREE.MeshBasicMaterial(f === 0 ? { map: t } : { color: 0x0b0f18 })));
+    m.position.copy(P('c' + i)); F.g.add(m);
+    return { c, t, g: c.getContext('2d'), m, flash: 0 };
+  });
+  const drawCell = (i, bit, flash) => {
+    const { g, t } = cells[i];
+    g.fillStyle = flash > 0 ? `rgba(255,194,74,${0.25 + 0.6 * flash})` : '#0b1220'; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = bit ? GOLD : '#2a3346'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+    g.textAlign = 'center'; g.fillStyle = bit ? GOLD : GREY; g.font = '600 120px "IBM Plex Mono", monospace'; g.fillText(bit, 128, 150);
+    g.fillStyle = '#8e99b0'; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText(`CELL ${i}`, 128, 222);
+    t.needsUpdate = true;
+  };
+  // the query: up to four lights, splitting at each router and merging on the way back
+  const packets = [0, 1, 2, 3].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xbff7ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(0.22); s.visible = false; F.g.add(s); return s; });
+  const pat = () => S.data.patterns[S.k];
+  const pc = v => v == null ? '—' : (v * 100).toFixed(0) + '%';
+
+  function drawPanel() {
+    const g = panel.g, D = S.data.summary, q = D.qrom, b = D.bucket_brigade, bc = D.bucket_brigade_clean;
+    g.fillStyle = '#060a12'; g.fillRect(0, 0, 1024, 1180); g.strokeStyle = 'rgba(63,224,224,0.6)'; g.lineWidth = 3; g.strokeRect(6, 6, 1012, 1168);
+    g.textAlign = 'left'; g.fillStyle = '#5ff0ff'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText('THE SAME 4 CELLS, TWO WAYS', 56, 76);
+    g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Sans", sans-serif';
+    let y = wrapText(g, 'Gold: the data written into the circuit as gates. Cyan: quantum routers carry each query to its cell, the design that could scale. Grey: one classical read.', 56, 124, 912, 38);
+    const rows = [['Read every address at once', q.A_right_bit, b.A2.score, null], ['One query finds the pattern', q.B_linear_found, b.B2_linear.score, 0.25], ['Grover finds the stored 1', q.C_found, b.C2.score, 0.25]];
+    y += 24;
+    for (const [label, a, r, cl] of rows) {
+      g.fillStyle = '#f1e6cf'; g.font = '34px "Young Serif", Georgia, serif'; g.fillText(label, 56, y + 30); y += 52;
+      for (const [v, col] of [[a, GOLD], [r, CYAN], [cl, GREY]]) {
+        if (v == null) continue;
+        g.fillStyle = 'rgba(142,162,255,0.12)'; g.fillRect(56, y, 760, 26); g.fillStyle = col; g.fillRect(56, y, 760 * v, 26);
+        g.fillStyle = '#e6e6ff'; g.font = '600 26px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.fillText((v * 100).toFixed(1) + '%', 968, y + 23); g.textAlign = 'left'; y += 38;
+      }
+      y += 22;
+    }
+    g.fillStyle = '#5ff0ff'; g.font = '600 24px "IBM Plex Mono", monospace'; g.fillText('TWO-QUBIT GATES PER QUERY', 56, y + 20); y += 52;
+    g.fillStyle = GOLD; g.font = '600 40px "IBM Plex Mono", monospace'; g.fillText('0–10', 56, y + 20); g.fillStyle = CYAN; g.fillText('≈ 227', 330, y + 20);
+    g.fillStyle = '#c9d2e3'; g.font = '26px "IBM Plex Sans", sans-serif'; g.fillText('routing: about 20× the gates', 560, y + 14); y += 64;
+    g.font = '26px "IBM Plex Sans", sans-serif';
+    y = wrapText(g, `Every router, wire and leaf should end where it started. On the shots where they all did, the routers found the pattern ${(bc.B2.score * 100).toFixed(0)}% of the time and Grover's 1 ${(bc.C2.score * 100).toFixed(0)}%: leftovers flag a query that went wrong.`, 56, y + 10, 912, 36);
+    y = wrapText(g, 'At 4 cells the routers lose. Their promise is at scale: a query only touches the routers on its path. A useful memory, millions of cells kept coherent, is far beyond today\'s chips.', 56, y + 14, 912, 36);
+    g.fillStyle = '#5b6680'; g.font = '600 19px "IBM Plex Mono", monospace';
+    g.fillText(`JOBS ${S.data.jobs.qrom} · ${S.data.jobs.bucket_brigade}`, 56, 1146);
+    panel.t.needsUpdate = true;
+  }
+  function drawStrip() {
+    const g = strip.g, p = pat(), d = p.pattern;
+    g.fillStyle = '#060a12'; g.fillRect(0, 0, 1024, 330); g.strokeStyle = 'rgba(63,224,224,0.6)'; g.lineWidth = 3; g.strokeRect(6, 6, 1012, 318);
+    g.textAlign = 'left'; g.fillStyle = '#5ff0ff'; g.font = '600 26px "IBM Plex Mono", monospace';
+    g.fillText(`STORED ${d.split('').join(' ')} · WHAT ONE QUERY GAVE ON THE CHIP`, 40, 56);
+    const line = (label, a, r, c, y) => {
+      g.fillStyle = '#f1e6cf'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(label, 40, y);
+      g.font = '600 30px "IBM Plex Mono", monospace'; g.textAlign = 'right';
+      g.fillStyle = GOLD; g.fillText(pc(a), 760, y); g.fillStyle = CYAN; g.fillText(pc(r), 880, y); g.fillStyle = GREY; g.fillText(pc(c), 990, y); g.textAlign = 'left';
+    };
+    g.font = '600 20px "IBM Plex Mono", monospace'; g.textAlign = 'right';
+    g.fillStyle = GOLD; g.fillText('AS GATES', 760, 100); g.fillStyle = CYAN; g.fillText('ROUTERS', 880, 100); g.fillStyle = GREY; g.fillText('CLASSICAL', 990, 100); g.textAlign = 'left';
+    line('Read at every address at once', p.qrom.read, p.bb.read, null, 150);
+    if (p.linear_s) line(`One query finds its direction s = ${p.linear_s}`, p.qrom.query, p.bb.query, 0.25, 205);
+    else {
+      g.fillStyle = '#f1e6cf'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText('One query: no single answer, each outcome 1 in 4', 40, 205);
+      g.fillStyle = GOLD; g.font = '600 24px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.fillText(p.qrom.spread.map(v => (v * 100).toFixed(0) + '%').join(' '), 990, 205); g.textAlign = 'left';
+    }
+    if (p.qrom.grover != null) line('Grover finds the cell holding the 1', p.qrom.grover, p.bb.grover, 0.25, 260);
+    g.fillStyle = '#8e99b0'; g.font = '22px "IBM Plex Sans", sans-serif';
+    g.fillText(`${touchUI ? 'Tap' : 'Press E at'} the tree: next pattern · the byte tree sends one address down one path`, 40, 306);
+    strip.t.needsUpdate = true;
+  }
+  function choose(k) { S.k = k; S.t = 0; const d = pat().pattern; cells.forEach((c, i) => drawCell(i, d[i], 0)); drawStrip(); }
+  function load() {
+    if (S.data || S.loading) return; S.loading = true;
+    fetch('assets/quantum-memory-ibm-kingston-2026-12-10.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(d => { S.data = d; drawPanel(); choose(S.k); })
+      .catch(() => { S.loading = false; });
+  }
+  // the query's route: down 0–1.2 s to the routers, 1.2–2.4 s to the cells, 2.4–3.2 s at the cells, back up by 5.6 s, then the result holds
+  const LEAF_OF = ['r0', 'r0', 'r1', 'r1'];
+  const lerpP = (a, b, u) => P(a).lerp(P(b), Math.min(1, Math.max(0, u)));
+  let drawnCells = -1;
+  buildingUpdates.push(dt => {
+    if (player.floor !== FI.l3) return;
+    load(); if (!S.data) return;
+    if (Math.hypot(player.pos.x - WX, player.pos.z - 1.85) > 12) return;
+    S.t += dt * (reduceMotion ? 0.5 : 1);
+    const t = S.t, d = pat().pattern;
+    if (t > 9.5) { choose((S.k + 1) % S.data.patterns.length); return; }   // on to the next pattern by itself
+    packets.forEach((s, i) => {
+      let p = null, warm = false;
+      if (t < 1.2) p = lerpP('root', LEAF_OF[i], t / 1.2);
+      else if (t < 2.4) p = lerpP(LEAF_OF[i], 'c' + i, (t - 1.2) / 1.2);
+      else if (t < 3.2) { p = P('c' + i); warm = d[i] === '1'; }
+      else if (t < 4.4) { p = lerpP('c' + i, LEAF_OF[i], (t - 3.2) / 1.2); warm = d[i] === '1'; }
+      else if (t < 5.6) { p = lerpP(LEAF_OF[i], 'root', (t - 4.4) / 1.2); warm = d[i] === '1'; }
+      s.visible = !!p; if (p) { s.position.copy(p); s.material.color.set(warm ? AMBER : 0xbff7ff); s.material.opacity = t < 0.15 ? t / 0.15 : 0.85; }
+    });
+    // routers glow while the query is passing through; cells holding a 1 flash as it arrives
+    routers.forEach((m, i) => { m.material.opacity = 0.35 + 0.6 * (t < 5.6 ? 1 : 0.3); m.rotation.y += dt * (t < 5.6 ? 1.5 : 0.3); });
+    const fl = t > 2.4 && t < 3.6 ? 1 - Math.abs(t - 2.9) / 0.7 : 0, key = Math.round(fl * 10);
+    if (key !== drawnCells) { drawnCells = key; cells.forEach((c, i) => drawCell(i, d[i], d[i] === '1' ? fl : 0)); }
+  });
+  const st = { id: 'qmem-tree', tap: true, mesh: strip.m, floor: FI.l3, info: { title: 'One memory, two ways' }, center: new THREE.Vector3(TX, F.y + 2.6, 3.4), normal: new THREE.Vector3(1, 0, 0), standOff: 4.4, pitch: 0.08,
+    actVerb: () => 'Next pattern', act: () => { if (S.data) choose((S.k + 1) % S.data.patterns.length); }, actLift: -1.3 };
+  setTimeout(() => hallActs.push(st), 0);   // hallActs is declared further down the script
+  F.blocks && F.blocks.push({ x0: F.x0, x1: TX + 0.3, z0: 1.9, z1: 4.9 });
+  return { stop: { exhibit: true, floor: FI.l3, center: new THREE.Vector3(WX, F.y + 2.9, 1.85), normal: new THREE.Vector3(1, 0, 0), standOff: 6.0, pitch: 0.08 }, S };
+})();
+
 /* ---------- Light paths ----------
    Light seams inlaid in the floor (since 2026-11-18, in place of glowing carpets and photons): on L1 two lines
    along the main runner from the entrance to the Quantum V^ Platform display, one to the lift and one into the
@@ -5714,7 +5914,7 @@ const LIGHT_PATHS = (() => {
   add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6); add(FI.b1, B1.x1 - 4.2, 1.6, B1.x1 - 4.2, 5.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
   add(FI.l2, X, door, X, 1.4); add(FI.l2, X, 1.4, -3.6, 1.4); add(FI.l2, -3.6, 1.4, -5.6, 1.4); add(FI.l2, -4.6, 1.4, -4.6, -3.95);   // and along the Recluda devices add(FI.l2, -3.6, 1.4, -3.6, 3.3); add(FI.l2, 3.6, 1.4, 3.6, 3.3);
   add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front);
-  add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, -7.3, 0, -7.3);
+  add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, 0.8, -6.3, 0.8); add(FI.l3, -4.3, -7.3, 0, -7.3);
   // B2: out of the lift (door at z -2.85), straight to the rack, and branches to the Recluda wall and Recluda VPN
   add(FI.b2, X, door, X, -1.2); add(FI.b2, X, -1.2, GATE.x + GATE.w / 2 + 0.4, -1.2);   // to the glass server room's front
   add(FI.b2, 3.6, -1.2, 3.6, -5.0); add(FI.b2, 3.6, -1.2, 3.6, 3.4);                      // to the phone, and toward the Recluda wall
@@ -6976,6 +7176,7 @@ function hallTourStops() {
   stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
   for (const id of ['grover', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  stops.push({ ...QMEM.stop, line: 'One memory, two ways.', sub: 'The same 4-cell quantum memory built twice on ibm_kingston: as gates, and with quantum routers.' });
   if (PLATFORM_WALL.stop) stops.push({ ...PLATFORM_WALL.stop, line: 'Eight qubits, one byte.', sub: 'The same public shots, replayed on eight qubits. The service on the right is what that hardware seeded.' });
   stops.push({ ...RACK_STOP, standOff: 4.4, line: 'B2 · Recluda.', sub: 'The server room. Recluda Server runs on any Linux server, or a Raspberry Pi.' });
   stops.push({ ...SIGNIN_STOP, line: 'A VPN sign-in, on a loop.', sub: 'The VPN asks the rack, the push relay reaches the phone, Face ID approves.' });
@@ -7514,9 +7715,9 @@ function floorStops(i) {
   const out = [];
   if (i === FI.b2) { if (RECLUDA_WALL.stop) out.push(['About Recluda', RECLUDA_WALL.stop]); out.push(['Server rack', RACK_STOP], ['A VPN sign-in', SIGNIN_STOP], ['Install', INSTALL.stop]); }
   for (const id of ['b3', 'b4']) if (i === FI[id]) out.push(['Replay', RANGES[id].replay], ['How it works', RANGES[id].how], ['Scores', RANGES[id].scores]);
-  if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['One shared state', GHZ.stop], ['QES-KX', KX_STOP]);
+  if (i === FI.b1) out.push(['▶ The source', { run: startStoryTour }], ['Cryostat', CRYO_STOP], ['Pool storage', POOL_STOP], ['Measurements', MEAS_STOP], ['Chip atlas', ATLAS.stop], ['One shared state', GHZ.stop], ['QES-KX', KX_STOP], ['Quantum attacks', QATTACK_STOP]);
   if (i === FI.l1) out.push(['Double slit', SLIT_STOP], ['Vee', AI_LAB.stops[0]], ['Dr. Z', AI_LAB.stops[1]], ['Clu', AI_LAB.stops[2]], ['Entropy Room', ENTROPY_ROOM.stops.coins]);
-  if (i === FI.l3) out.push(['The byte tree', wingStop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
+  if (i === FI.l3) out.push(['The byte tree', wingStop], ['One memory, two ways', QMEM.stop]); if (i === FI.l3 && PLATFORM_WALL.stop) out.push(['The platform', PLATFORM_WALL.stop]);
   for (const pt of paintings) if (pt.floor === i && !pt.mascot) out.push([pt.kiosk ? ABOUT.promptName : pt.p.name, pt]);
   if (i === FI.l2 && RECLUDA_DEVICES.stops) out.push(['Recluda devices', { ...RECLUDA_DEVICES.stops[1], standOff: 4.0, pitch: -0.02 }]);   // all three podiums in view   // after Recluda's display
   return out;
@@ -7607,7 +7808,7 @@ const PLATFORM_STATIONS = [
   { id: 'lock', title: 'The lock', text: 'The key\'s tip goes into the lock, and turning it opens two doors: what the service gives you. One seed and one generator are behind both. Tap it to turn the key again.' },
   { id: 'fair', title: 'Provably fair draws', text: 'Door 1. Locked in before you play: the fingerprint of a secret seed is shown first, your browser adds its own seed, and the result comes back with the seed so anyone can check it. Tap the screen to draw a loot drop through the live API.' },
   { id: 'api', title: 'The QRNG API', text: 'Door 2. Random bytes, integers, floats and UUIDs from the quantum-seeded generator, free and with no account. Tap the screen for a real call: 32 bytes, the way a QES-256 key is made, and a UUID.' },
-  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and each run\'s fingerprint, live from the attestation. They document where the seed came from, not each byte. Provenance is not what keeps a draw safe: its secret seed is 256 bits, so even Grover search would need about 2^128 steps to guess it, far beyond any machine.' }
+  { id: 'proof', title: 'The proof', text: 'On the left wall: the IBM Quantum job IDs behind the seed and each run\'s fingerprint, live from the attestation. They document where the seed came from, not each byte. Provenance is not what keeps a draw safe from a quantum computer; how it is built does. Shor\'s algorithm has nothing to break, since a draw uses no public keys or signatures, only SHA-256 and HMAC; and its secret seed is 256 bits, so even Grover search would need about 2^128 steps to guess it, far beyond any machine.' }
 ];
 
 function textSprite(lines, w, h, scaleW) {
@@ -7985,13 +8186,14 @@ function buildPlatformWorld() {
     }
     mono(`ALL ${A.total_satellites} SEEDS, HASHED INTO ONE FINGERPRINT`, 56, y + 10, '#8e99b0', 22);
     mono(String(A.master_fingerprint).slice(0, 32), 56, y + 54, '#f1e6cf', 32); mono(String(A.master_fingerprint).slice(32), 56, y + 94, '#f1e6cf', 32);
-    // provenance shows where the seed came from; what keeps a draw safe, Grover search included, is a big secret seed
+    // provenance shows where the seed came from; what keeps a draw safe from quantum computers is what it's built from:
+    // no public keys or signatures for Shor's algorithm to break, and a 256-bit secret seed against Grover search
     const gy = Math.min(y + 160, 790);
-    mono('SAFE FROM GROVER SEARCH?', 56, gy, '#5ff0ff', 22);
+    mono('SAFE FROM QUANTUM COMPUTERS?', 56, gy, '#5ff0ff', 22);
     p.fillStyle = '#d6dbe6'; p.font = '24px "IBM Plex Sans", sans-serif';
-    p.fillText('Each fair draw commits to a secret 256-bit seed. Grover search would cut the work of guessing it', 56, gy + 36);
-    p.fillText('from about 2^256 steps to about 2^128: still far beyond any machine. On L3, ibm_kingston found', 56, gy + 68);
-    p.fillText('1 item in 32 only about a third of the time.', 56, gy + 100);
+    p.fillText("Shor's algorithm has nothing to break here: a draw uses no public keys or signatures, only SHA-256", 56, gy + 36);
+    p.fillText('and HMAC. Grover search could cut guessing the secret 256-bit seed from 2^256 steps to about 2^128:', 56, gy + 68);
+    p.fillText('still far beyond any machine. On L3, ibm_kingston found 1 item in 32 about a third of the time.', 56, gy + 100);
     p.fillStyle = '#c9d2e3'; p.font = '26px "IBM Plex Sans", sans-serif';
     p.fillText(`${shown} of ${total} job IDs listed, live from the attestation. Check any job at quantum.ibm.com/jobs/{id}.`, 56, 930);
     p.fillText('They document the seed, not each byte: the generator mixes in fresh system randomness every call.', 56, 966);
@@ -9127,6 +9329,8 @@ function veeDestination(id) {
     case 'qes-kx': return KX_STOP;
     case 'chip-atlas': return ATLAS.stop;
     case 'ghz': return GHZ.stop;
+    case 'quantum-attacks': return QATTACK_STOP;
+    case 'quantum-memory': return QMEM.stop;
     case 'clu': return AI_LAB.stops[2];
     case 'entropy-room': return ENTROPY_ROOM.stops.coins;
     case 'loot-chest': return ENTROPY_ROOM.stops.loot;
