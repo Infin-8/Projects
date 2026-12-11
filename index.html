@@ -778,7 +778,22 @@ const WING_PROJECTS = [
     stack: 'Grover search · Qiskit · IBM Quantum ibm_kingston · raw counts',
     links: [['Quantum V^', 'https://quantumv.dev/'], ['The 8-item job', 'https://quantum.ibm.com/jobs/dcap4tsaia7s73erngc0'], ['The 16-item job', 'https://quantum.ibm.com/jobs/dcapjqso36ts73d4grt0'], ['The 32-item job', 'https://quantum.ibm.com/jobs/dcapp4kaia7s73erola0']],
     theme: { bg: '#110c22', fg: '#f1e6cf', accent: '#a78bfa' }, logo: null, art: s => groverArtCanvas(s),
-    floor: 'l3', pos: [-7.92, 3.1, -4], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the third of three spots in the wing, on the west wall across the atrium
+    floor: 'l3', pos: [-7.92, 3.1, -3.1], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the middle of the west wall, between Shor and the memory
+  { id: 'shor', name: "Shor's Algorithm", kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Factoring 15 on ibm_kingston, and a test of whether it was really quantum.',
+    desc: "Shor's algorithm would break RSA and elliptic-curve keys, which is why post-quantum cryptography exists. On ibm_kingston on 11 December 2026 (UTC) it factored 15, as every published demonstration does, but for 15 that result alone proves nothing quantum happened. A coherence test that a coin cannot pass showed the quantum step failing at first, and why: qubits lost their phase while they waited. With dynamical decoupling, it passed on every base.",
+    modules: [
+      ['THE THREAT', 'Shor\'s algorithm finds the period of a^x mod N exponentially faster than any known classical method. From the period come N\'s factors: that is why it threatens RSA and elliptic-curve keys.'],
+      ['THE SHORTCUT', 'For 15 = 2^4 − 1, multiplying by a mod 15 just rearranges bits, so each step is a few swaps. Every published demo of 15 uses this. On ibm_kingston it gave 3 × 5 in 65–69% of shots.'],
+      ['WITHOUT IT', 'Built from the multiplication table instead, the same steps took 195 to 1,178 two-qubit gates, and factoring fell to 18–30%, near the 18.8% that random outcomes give.'],
+      ['A COIN COULD DO IT', 'For 15 the ideal output is an even spread over four outcomes, which a coin can produce. So the factoring score alone proves nothing quantum happened. It needs a test a coin fails.'],
+      ['THE COHERENCE TEST', 'Give phase estimation one of its eigenstates and it must answer one outcome. Ignore the phase and you average at most 25%. As first run: 15–24%. The quantum step was failing.'],
+      ['21 MICROSECONDS', 'The eigenstate formed fine (91%) but lost its phase in the circuit\'s 21 µs (10%). Dynamical decoupling, pulses on idle qubits, brought it back: the test then passed at 51–56%.'],
+      ['HOW FAR OFF', 'Phase estimation works here, once idle qubits are protected. Factoring RSA-2048 needs roughly a million noisy qubits for about a week (Gidney, 2025). This chip has 156.']],
+    stack: "Shor's algorithm · phase estimation · dynamical decoupling · Qiskit · IBM Quantum ibm_kingston · raw counts",
+    links: [['The paper', 'https://quantumv.dev/docs/research/SHOR_15_IBM_KINGSTON.html'], ['The factoring job', 'https://quantum.ibm.com/jobs/dcdkvnt97ukc738rb990'], ['The coherence test', 'https://quantum.ibm.com/jobs/dcdl1o597ukc738rbbo0'], ['The diagnostics', 'https://quantum.ibm.com/jobs/dcdl5qvamn1s73aqakhg']],
+    theme: { bg: '#1a0612', fg: '#f1e6cf', accent: '#f472b6' }, logo: null, art: s => shorArtCanvas(s),
+    floor: 'l3', pos: [-7.92, 3.1, -8.6], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the north end of the west wall: Shor, Grover and the memory, evenly spaced north to south
   { id: 'memory', name: 'One Memory, Two Ways', kind: 'ds', inWing: true, wing: 'Platform',
     tagline: 'The same quantum memory built twice on ibm_kingston: as gates, and with quantum routers.',
     desc: 'Grover search over real data needs a quantum memory, one that can be read at every address at once. On ibm_kingston on 10 December 2026, the same 4-cell memory was built two ways and tested on every stored pattern: as a read-only memory with the data written into the circuit, and as a bucket-brigade QRAM whose quantum routers carry each query to its cell and back. Both beat a classical read; the routers, the design that could scale, cost about 20 times the gates.',
@@ -793,7 +808,7 @@ const WING_PROJECTS = [
     stack: 'QROM · bucket-brigade QRAM · Qiskit · IBM Quantum ibm_kingston · raw counts',
     links: [['The paper', 'https://quantumv.dev/docs/research/QROM_IBM_KINGSTON.html'], ['The gates job', 'https://quantum.ibm.com/jobs/dcdhn7597ukc738r6pbg'], ['The routers job', 'https://quantum.ibm.com/jobs/dcdi7c7amn1s73aq6kfg']],
     theme: { bg: '#06141a', fg: '#f1e6cf', accent: '#3fe0e0' }, logo: null, art: s => memoryArtCanvas(s),
-    floor: 'l3', pos: [-7.92, 3.1, 1.85], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the fourth spot in the wing, on the west wall south of Grover Search
+    floor: 'l3', pos: [-7.92, 3.1, 2.4], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the south end of the west wall, after Grover Search
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -814,6 +829,7 @@ DRAW.birthday = c => c.getContext('2d').drawImage(birthdayArtCanvas(), 0, 0, c.w
 DRAW.flood = c => c.getContext('2d').drawImage(floodArtCanvas(), 0, 0, c.width, c.height);
 DRAW.grover = c => c.getContext('2d').drawImage(groverArtCanvas(), 0, 0, c.width, c.height);
 DRAW.memory = c => c.getContext('2d').drawImage(memoryArtCanvas(), 0, 0, c.width, c.height);
+DRAW.shor = c => c.getContext('2d').drawImage(shorArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -908,7 +924,7 @@ const FLOORS = [
     annex: { x0: -17, x1: -8, z0: 0.6, z1: 9.9, h: 6, door: { z: 5.25, w: 2.4, h: 3.4 } },   // the AI Workers room, through a doorway in the west wall,
     annexE: { x0: 8, x1: 40, z0: -1.4, z1: 11.4, h: 6, door: { z: 5.0, w: 2.4, h: 3.4 } } },   // and across the lobby, the Entropy Room, through the east wall (on the light path to the lift, z 5)
   { id: 'l2', short: 'Apps', tag: 'L2', name: 'Apps', y: 10, h: 8, x0: -8, x1: 8, z0: -11, z1: 7, lightsZ: [3, -6], look: [0, 6.9, 0.06], hello: ['L2 · Apps.', 'KaizenDoku, STEADYWATCH™ HANDHELD and Recluda, all on the App Store.'] },
-  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table, the Flood, Grover Search and One Memory, Two Ways.'] },
+  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table and the Flood; on the west wall, Shor, Grover and One Memory, Two Ways.'] },
   { id: 'l4', short: 'Office', tag: 'L4', name: "Builder's Office", y: 26, h: 6, x0: -8, x1: 8, z0: -8, z1: 4, lightsZ: [-2], look: [0, 3.86, 0.05], hello: ["L4 · The builder's office.", 'Step through the glass door for the Resume.'] }];
 const FI = Object.fromEntries(FLOORS.map((F, i) => [F.id, i]));
 // L4's south wall, as you face it: Vee's Nesting Station and reception, her user manual and 'How Vee works' in one
@@ -1649,7 +1665,139 @@ function memoryArtCanvas(size = 1024) {
   return c;
 }
 
-const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'] };
+/* In Shor's Algorithm's world (2026-12-11): Shor's algorithm for 15 on ibm_kingston, and a test of whether it was really
+   quantum. Three panels on a plinth, for the base on view (E: the next of 7, 2, 8, 13):
+   1 · Factoring 15: the measured outcomes with the four allowed ones (y = 0, 4, 8, 12) highlighted and a coin's even
+       spread dashed in; 3 × 5 in 64.8–68.9% of shots with the 15-only shortcut (ideal 75%, random outcomes 18.8%), and
+       the same base built without it (195–1,178 two-qubit gates, 18–30%). For 15 a coin can produce the ideal output,
+       so this alone proves nothing quantum happened.
+   2 · The coherence test, animated through the four eigenstates (s = 0…3, answer y = 4s): as first run the outcomes
+       spread evenly (15.4–23.7% averaged, at or below the 25% any phase-blind process can reach); with dynamical
+       decoupling the predicted outcome stands out (51.1–56.1% averaged, every circuit above 48%).
+   3 · 21 microseconds: the eigenstate comes back 91% when undone at once, about 10% after the circuit's 21 µs idle,
+       about 47% with decoupling; phase estimation works once idle qubits are protected; RSA-2048 needs roughly a
+       million noisy qubits for about a week (Gidney, 2025) against this chip's 156.
+   Preparing the eigenstates uses the answer: the coherence test checks the quantum step, it is not a factoring run.
+   Jobs dcdkvnt97ukc738rb990, dcdl1o597ukc738rbbo0, dcdl5qvamn1s73aqakhg (11 Dec 2026 UTC). Data:
+   assets/shor-15-ibm-kingston-2026-12-11.json (quantumv.dev's SHOR_15_IBM_KINGSTON data, decoupled counts included). */
+const SHORD = { data: null, loading: false, url: 'assets/shor-15-ibm-kingston-2026-12-11.json' };
+function shorSculpture(P) {
+  return (g, updates) => {
+    const GOLD = '#ffc24a', GREEN = '#6dffa8', RED = '#ff8a7e', GREY = '#5b6680', ROSE = '#f472b6';
+    const S = { i: 0, s: 0, t: 0 };   // i: which base (order 7, 2, 8, 13); s: the eigenstate on view in panel 2
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f14, metalness: 0.6, roughness: 0.35 });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(6.9, 2.6, 0.08), dark); back.position.set(0, 1.95, -0.1); g.add(back);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: ROSE })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([["SHOR'S ALGORITHM", '600 34px "IBM Plex Mono", monospace', '#f9a8d4'], ['FACTORING 15 ON IBM_KINGSTON · AND A TEST OF WHETHER IT WAS REALLY QUANTUM', '24px "IBM Plex Mono", monospace', '#c9d2e3']], 1536, 150, 5.4);
+    cap.position.y = 3.65; g.add(cap);
+    const panel = x => {
+      const c = mk(1024, 1024), t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, 1.95, -0.05); g.add(m);
+      return { t, x: c.getContext('2d') };
+    };
+    const P1 = panel(-2.3), P2 = panel(0), P3 = panel(2.3);
+    const base = () => SHORD.data.bases[SHORD.data.order[S.i]], A = () => SHORD.data.order[S.i];
+    const pc = v => (v * 100).toFixed(1) + '%';
+    const frame = (x, title, sub) => {
+      x.fillStyle = '#060a12'; x.fillRect(0, 0, 1024, 1024); x.strokeStyle = 'rgba(244,114,182,0.55)'; x.lineWidth = 3; x.strokeRect(6, 6, 1012, 1012);
+      x.textAlign = 'left'; x.fillStyle = '#f9a8d4'; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText(title, 48, 72);
+      if (sub) { x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText(sub, 48, 114); }
+    };
+    // a histogram of the 16 outcomes: `hi` marks the outcomes to highlight (and their colour), `line` an optional dashed level
+    const hist = (x, counts, X0, Y0, W_, H_, hi, line) => {
+      const n = counts.reduce((p, q) => p + q, 0) || 1, bw = W_ / 16;
+      x.strokeStyle = '#2a3346'; x.lineWidth = 2; x.beginPath(); x.moveTo(X0, Y0 + H_); x.lineTo(X0 + W_, Y0 + H_); x.stroke();
+      counts.forEach((c, y) => {
+        const h = Math.min(1, c / n / 0.6) * H_; x.fillStyle = hi[y] || '#3a4357'; x.fillRect(X0 + y * bw + 4, Y0 + H_ - h, bw - 8, h);
+        x.fillStyle = '#8e99b0'; x.font = '20px "IBM Plex Mono", monospace'; x.textAlign = 'center'; if (y % 4 === 0) x.fillText(String(y), X0 + y * bw + bw / 2, Y0 + H_ + 26);
+      });
+      if (line != null) { x.setLineDash([10, 8]); x.strokeStyle = '#c9d2e3'; x.lineWidth = 2; const ly = Y0 + H_ - line / 0.6 * H_; x.beginPath(); x.moveTo(X0, ly); x.lineTo(X0 + W_, ly); x.stroke(); x.setLineDash([]); }
+      x.textAlign = 'left';
+    };
+    function draw1() {
+      const x = P1.x; frame(x, '1 · FACTORING 15', SHORD.data ? `Base a = ${A()}: measured outcomes, the 4 allowed in gold` : null);
+      if (!SHORD.data) { x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif'; x.fillText(SHORD.loading ? 'Loading the measurements…' : 'The measurements did not load.', 48, 130); P1.t.needsUpdate = true; return; }
+      const b = base(), hi = {}; [0, 4, 8, 12].forEach(y => { hi[y] = GOLD; });
+      hist(x, b.shortcut.counts, 60, 160, 900, 330, hi, 0.25);
+      x.fillStyle = '#c9d2e3'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText("Dashed: a coin's even spread over the four, 25% each", 60, 560);
+      x.fillStyle = '#f1e6cf'; x.font = '40px "Young Serif", Georgia, serif'; x.fillText(`3 × 5 from ${pc(b.shortcut.factored)} of shots`, 60, 636);
+      x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText(`With the 15-only shortcut, ${b.shortcut.gates} two-qubit gates. Ideal 75%;`, 60, 684); x.fillText('random outcomes 18.8%.', 60, 720);
+      x.fillStyle = RED; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('WITHOUT THE SHORTCUT', 60, 790);
+      x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText(`${b.general.gates.toLocaleString()} two-qubit gates: 3 × 5 from ${pc(b.general.factored)}.`, 60, 832);
+      x.fillStyle = '#8e99b0'; x.font = '24px "IBM Plex Sans", sans-serif';
+      wrapText(x, 'A coin can make the ideal output for 15, so this score alone proves nothing quantum happened.', 60, 900, 900, 32);
+      P1.t.needsUpdate = true;
+    }
+    function draw2() {
+      const x = P2.x, b = SHORD.data && base(); frame(x, '2 · THE COHERENCE TEST', b ? `Eigenstate s = ${S.s}: the only right answer is y = ${4 * S.s}` : null);
+      if (!b) { P2.t.needsUpdate = true; return; }
+      const row = (label, r, Y, good) => {
+        const hi = {}; hi[r.y] = good ? GREEN : RED;
+        x.fillStyle = good ? GREEN : RED; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText(label, 60, Y); x.textAlign = 'right'; x.fillText(`${pc(r.hit)} ON y = ${r.y}`, 964, Y); x.textAlign = 'left';
+        hist(x, r.counts, 60, Y + 16, 900, 210, hi, null);
+      };
+      row('AS FIRST RUN', b.coherence[S.s], 170, false);
+      row('WITH DYNAMICAL DECOUPLING', b.decoupled[S.s], 500, true);
+      const av = rs => rs.reduce((p, r) => p + r.hit, 0) / rs.length;
+      x.fillStyle = '#f1e6cf'; x.font = '34px "Young Serif", Georgia, serif'; x.fillText(`Averaged over the four: ${pc(av(b.coherence))} → ${pc(av(b.decoupled))}`, 60, 852);
+      x.fillStyle = '#c9d2e3'; x.font = '24px "IBM Plex Sans", sans-serif';
+      wrapText(x, 'Anything blind to the quantum phase averages at most 25%. Preparing the eigenstates uses the answer: this tests the quantum step, it is not factoring.', 60, 898, 900, 32);
+      P2.t.needsUpdate = true;
+    }
+    function draw3() {
+      const x = P3.x, D = SHORD.data; frame(x, '3 · 21 MICROSECONDS', 'The eigenstate, prepared and then undone (a = 2 and 7)');
+      if (!D) { P3.t.needsUpdate = true; return; }
+      const m = k => (D.diagnostics['2'][k] + D.diagnostics['7'][k]) / 2;
+      let y = 190;
+      for (const [label, v, col] of [['Undone at once', m('now'), GREEN], [`After ${D.wait_us} µs idle, as in the circuit`, m('waited'), RED], [`The same ${D.wait_us} µs, with decoupling`, m('decoupled'), GOLD]]) {
+        x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(label, 60, y);
+        x.fillStyle = 'rgba(142,162,255,0.12)'; x.fillRect(60, y + 18, 760, 34); x.fillStyle = col; x.fillRect(60, y + 18, 760 * v, 34);
+        x.fillStyle = '#e6e6ff'; x.font = '600 30px "IBM Plex Mono", monospace'; x.textAlign = 'right'; x.fillText(pc(v), 964, y + 47); x.textAlign = 'left';
+        y += 120;
+      }
+      x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif';
+      y = wrapText(x, 'The state formed fine but lost its phase while qubits waited. Pulses on the idle qubits cancel the slow noise: with them, the coherence test passes on every base.', 60, y + 10, 900, 36);
+      x.fillStyle = '#f1e6cf'; x.font = '30px "Young Serif", Georgia, serif';
+      y = wrapText(x, 'Phase estimation, the quantum heart of Shor, works here once idle qubits are protected.', 60, y + 20, 900, 40);
+      x.fillStyle = '#c9d2e3'; x.font = '24px "IBM Plex Sans", sans-serif';
+      wrapText(x, 'Factoring RSA-2048 needs roughly a million noisy qubits for about a week (Gidney, 2025). This chip has 156.', 60, y + 16, 900, 32);
+      x.fillStyle = GREY; x.font = '600 17px "IBM Plex Mono", monospace'; x.fillText(`JOBS ${D.jobs.factoring} · ${D.jobs.coherence} · ${D.jobs.diagnostics}`, 48, 996);
+      P3.t.needsUpdate = true;
+    }
+    const all = () => { draw1(); draw2(); draw3(); };
+    if (!SHORD.data && !SHORD.loading) {
+      SHORD.loading = true;
+      fetch(SHORD.url).then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(d => { SHORD.data = d; all(); })
+        .catch(() => { SHORD.loading = false; all(); });
+    }
+    all();
+    updates.push(dt => {   // panel 2 steps through the four eigenstates; the base changes only when asked
+      if (!SHORD.data) return;
+      S.t += dt;
+      if (S.t > (reduceMotion ? 4 : 2.6)) { S.t = 0; S.s = (S.s + 1) % 4; draw2(); }
+    });
+    g.scale.setScalar(1.05);
+    return { info: { title: 'The run', text: `Left, factoring 15 on ibm_kingston; centre, the coherence test that a coin cannot pass, before and with dynamical decoupling; right, why it first failed. ${touchUI ? 'Tap' : 'Press E'} for the next base.` },
+      standOff: 6.8, pitch: 0.1, actVerb: () => 'Next base', act: () => { if (SHORD.data) { S.i = (S.i + 1) % SHORD.data.order.length; S.s = 0; S.t = 0; all(); } } };
+  };
+}
+// Shor's Algorithm's portrait: phase estimation's four peaks out of sixteen outcomes, and the factors they give
+function shorArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024;
+  const bg = g.createRadialGradient(size / 2, size * 0.4, 40, size / 2, size * 0.4, size * 0.7); bg.addColorStop(0, '#2a0b1e'); bg.addColorStop(1, '#05070b');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  const bw = 44 * k, gap = 10 * k, x0 = size / 2 - 8 * (bw + gap), base = 560 * k;
+  for (let y = 0; y < 16; y++) { const peak = y % 4 === 0, h = (peak ? 330 : 14) * k; g.fillStyle = peak ? '#f472b6' : '#3a4357'; g.fillRect(x0 + y * (bw + gap), base - h, bw, h); }
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x0 - 6 * k, base + 4 * k, 16 * (bw + gap), 2 * k);
+  g.textAlign = 'center'; g.fillStyle = '#f9a8d4'; g.font = `600 ${70 * k}px "IBM Plex Mono", monospace`; g.fillText('15 = 3 × 5', size / 2, 700 * k);
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText("Shor's Algorithm", size / 2, size * 0.86);
+  g.fillStyle = '#f9a8d4'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('FACTORING 15 · IBM_KINGSTON', size / 2, size * 0.92);
+  return c;
+}
+
+const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'], shor: [shorSculpture, 'The run'] };
 for (const P of WING_PROJECTS) { const [make, title] = WING_SCULPTURES[P.id] || [oidcSculpture, 'Live sign-in']; P.sculpture = make(P); P.coreTitle = title; }
 
 /* ---------- Cryostat ----------
@@ -5936,7 +6084,7 @@ const LIGHT_PATHS = (() => {
   add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6); add(FI.b1, B1.x1 - 4.2, 1.6, B1.x1 - 4.2, 5.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
   add(FI.l2, X, door, X, 1.4); add(FI.l2, X, 1.4, -3.6, 1.4); add(FI.l2, -3.6, 1.4, -5.6, 1.4); add(FI.l2, -4.6, 1.4, -4.6, -3.95);   // and along the Recluda devices add(FI.l2, -3.6, 1.4, -3.6, 3.3); add(FI.l2, 3.6, 1.4, 3.6, 3.3);
   add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front);
-  add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, 0.8, -6.3, 0.8); add(FI.l3, -4.3, -7.3, 0, -7.3);
+  add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, 0.8, -4.3, 2.4); add(FI.l3, -4.3, 2.4, -6.3, 2.4); add(FI.l3, -4.3, -7.3, -4.3, -8.6); add(FI.l3, -4.3, -8.6, -6.3, -8.6); add(FI.l3, -4.3, -7.3, 0, -7.3);
   // B2: out of the lift (door at z -2.85), straight to the rack, and branches to the Recluda wall and Recluda VPN
   add(FI.b2, X, door, X, -1.2); add(FI.b2, X, -1.2, GATE.x + GATE.w / 2 + 0.4, -1.2);   // to the glass server room's front
   add(FI.b2, 3.6, -1.2, 3.6, -5.0); add(FI.b2, 3.6, -1.2, 3.6, 3.4);                      // to the phone, and toward the Recluda wall
@@ -7087,8 +7235,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', memory: 'One Memory, Two Ways', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'shor', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', memory: 'One Memory, Two Ways', shor: "Shor's Algorithm", oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -7197,7 +7345,7 @@ function hallTourStops() {
   if (GHZ.stop) stops.push({ ...GHZ.stop, line: 'How many qubits can share one state?', sub: 'Certified entanglement of up to 20 qubits on ibm_kingston, population and coherence both measured.' });
   stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
-  for (const id of ['grover', 'memory', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  for (const id of ['shor', 'grover', 'memory', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   if (PLATFORM_WALL.stop) stops.push({ ...PLATFORM_WALL.stop, line: 'Eight qubits, one byte.', sub: 'The same public shots, replayed on eight qubits. The service on the right is what that hardware seeded.' });
   stops.push({ ...RACK_STOP, standOff: 4.4, line: 'B2 · Recluda.', sub: 'The server room. Recluda Server runs on any Linux server, or a Raspberry Pi.' });
   stops.push({ ...SIGNIN_STOP, line: 'A VPN sign-in, on a loop.', sub: 'The VPN asks the rack, the push relay reaches the phone, Face ID approves.' });
@@ -7298,6 +7446,21 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['m3', 'On real hardware', 'Measured 71.8%, 83.4%, then 29.5%, raw counts.'],
       ['m5', 'Where chips reach today', 'Best found: 96.7%, 83.4%, 62.0%, 32.3% for 4 to 32 items: 3.9× to 10.3× a guess.'],
       ['m6', 'What comes next', 'Better gates, error correction, then quantum RAM for a real speed-up.'],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
+  } else if (p.id === 'shor') {
+    lines = [
+      ["Welcome to Shor's Algorithm.", 'The algorithm that would break RSA, run for real on 15.', 'core'],
+      ['On the left, factoring 15.', 'It works, but for 15 a coin could produce the same output.', 'core'],
+      ['In the middle, the test a coin fails.', 'As first run it failed; with decoupling it passed.', 'core'],
+      ['On the right, why.', 'Qubits lost their phase in 21 microseconds of waiting.', 'core'],
+      ['The last screen: how far off.', 'RSA-2048 needs about a million noisy qubits.', 'm6'],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The run', 'Factoring 15, the coherence test, and the 21 microseconds that nearly sank it.'],
+      ['m3', 'A coin could do it', 'For 15 the ideal output is an even spread over four outcomes.'],
+      ['m4', 'The coherence test', 'As first run 15–24%; the bound is 25%.'],
+      ['m5', '21 microseconds', 'With dynamical decoupling: 51–56% on every base.'],
+      ['m6', 'How far off', 'A million noisy qubits for a week, against 156.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
   } else if (p.id === 'memory') {
     lines = [
@@ -9352,7 +9515,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'shor': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
