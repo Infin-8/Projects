@@ -4310,8 +4310,8 @@ function buildAILab() {
   buildVeeMcpWall(F);
 }
 /* 'Use Vee in your own AI' (since 2026-12-14), on the AI Workers room's south wall beside Vee's podium: how to connect Claude or any
-   MCP client to Vee's library through the vee-worker's public endpoint (/mcp/public: published passages only, no key, capped per day). */
-const VEE_MCP_URL = 'https://vee-worker.nathaniel-a-vazquez.workers.dev/mcp/public';
+   MCP client to Vee's library through the vee-worker's public endpoint (mcp.quantumv.dev, the same as its /mcp/public: published passages only, no key, capped per day). */
+const VEE_MCP_URL = 'https://mcp.quantumv.dev';
 function buildVeeMcpWall(F) {
   const A = F.annex, C = RANGE_C, x = A.x1 - 2.65, P = rangePanel(F, 4.6, 1800, 1100, x, 2.75, A.z0 + 0.06, 0), g = P.g;   // the east end of the wall, clear of Vee's podium
   rangeBase(P, 'USE VEE IN YOUR OWN AI · MCP', 'Search her library from Claude', 'FREE · NO SIGN-IN');
