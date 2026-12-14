@@ -9516,7 +9516,7 @@ function exitWorld() {
 /* ---------- Ask Vee ----------
    Visitors can ask Vee anything; the vee-worker (a Cloudflare Worker running a Workers AI model,
    grounded in this site's own copy) answers. Hidden until VEE_API is set. */
-const VEE_API = 'https://vee-worker.nathaniel-a-vazquez.workers.dev/ask';   // the vee-worker's /ask (see ~/Projects/vee-worker)
+const VEE_API = 'https://vee.quantumv.dev/ask';   // the vee-worker's /ask (see ~/Projects/vee-worker)
 const askEl = document.getElementById('askVee'), askLive = askEl.querySelector('.ask-live'), askInput = document.getElementById('askInput'), askForm = askEl.querySelector('.ask-form');
 const askState = { history: [], busy: false };
 const askChips = askEl.querySelector('.ask-chips');
