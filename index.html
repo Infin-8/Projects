@@ -4266,9 +4266,12 @@ function buildAILab() {
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 0.42), colMat); ped.position.y = 0.525; g.add(ped);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.025, 0.44), new THREE.MeshBasicMaterial({ color: A })); edge.position.y = 1.06; g.add(edge);
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.03, 40), new THREE.MeshBasicMaterial({ color: A, transparent: true, opacity: 0.6 })); lens.position.y = 1.08; g.add(lens);   // the projector it floats over
-    if (gd.reserved) {   // waiting for its worker: projector off, a plain label
-      const tag = textSprite([['RESERVED · NEXT WORKER', '600 32px "IBM Plex Mono", monospace', '#8e99b0'], ['Space for the next AI worker', '26px "IBM Plex Sans", sans-serif', '#6b7489']], 768, 140, 1.4);
+    if (gd.reserved) {   // waiting for its worker: projector off; tapping it opens the blueprint for building one (quantumv.dev/ai-guide)
+      const tag = textSprite([['NEXT WORKER · YOURS?', '600 32px "IBM Plex Mono", monospace', '#c9d2e3'], ['How Vee is built · tap to open', '26px "IBM Plex Sans", sans-serif', '#8e99b0']], 768, 140, 1.4);
       tag.position.set(0, 0.62, 0.31); g.add(tag);
+      const stop = { exhibit: true, floor: FI.l1, center: new THREE.Vector3(x, F.y + 1.2, z), normal: new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), standOff: 2.2, pitch: -0.1 };
+      AI_LAB.stops.push(stop);
+      hallLinks.push({ mesh: ped, url: 'https://quantumv.dev/ai-guide', floor: FI.l1, stop });
       return;
     }
     // the face, as in the widget: painted at 4× onto a 448 px canvas, floating over the podium
