@@ -4304,6 +4304,38 @@ function buildAILab() {
   infoPanel(F.g, { eyebrow: 'THREE GUIDES · ONE ENGINE', title: 'Answers from a library',
     body: 'One Cloudflare Worker, three personas. A question is matched against about 1,000 passages (the sites, the Quantum Library papers, research notes); a model answers from what it finds and links its sources. Vee guides this hall; Dr. Z coaches on kaizendoku.com; Clu answers on recluda.com.',
     foot: 'PROTOTYPES · ANSWERS CAN BE WRONG' }, F.annex.x0 + 0.06, 3.75, F.annex.door.z, Math.PI / 2, 3.0);   // on the room's back wall, high enough that the faces float below it seen from the doorway
+  buildVeeMcpWall(F);
+}
+/* 'Use Vee in your own AI' (since 2026-12-14), on the AI Workers room's south wall beside Vee's podium: how to connect Claude or any
+   MCP client to Vee's library through the vee-worker's public endpoint (/mcp/public: published passages only, no key, capped per day). */
+const VEE_MCP_URL = 'https://vee-worker.nathaniel-a-vazquez.workers.dev/mcp/public';
+function buildVeeMcpWall(F) {
+  const A = F.annex, C = RANGE_C, x = A.x1 - 2.65, P = rangePanel(F, 4.6, 1800, 1100, x, 2.75, A.z0 + 0.06, 0), g = P.g;   // the east end of the wall, clear of Vee's podium
+  rangeBase(P, 'USE VEE IN YOUR OWN AI · MCP', 'Search her library from Claude', 'FREE · NO SIGN-IN');
+  g.fillStyle = C.text; g.font = `32px ${C.sans}`;
+  rangeWrap(g, "Her library is open to other AI tools: Claude, or any assistant that supports MCP, can search its 1,000 or so published passages (the Quantum V^ site, the Quantum Library papers, kaizendoku.com's Learn pages) and cite them.", 1690)
+    .forEach((l, i) => g.fillText(l, 56, 226 + i * 46));
+  const steps = [
+    ['In Claude, open Customize, then Connectors', 'claude.ai/customize/connectors, or the same place in the desktop app'],
+    ['Select Add, then Add custom connector', 'Name it Quantum V^ library'],
+    ['Enter this address, choose No sign-in, then Add', VEE_MCP_URL],
+    ['Ask a research question in a new chat', 'e.g. "What does the Hurwitz-Mermin validation paper report?"']];
+  steps.forEach(([head, sub], i) => {
+    const y = 420 + i * 132;
+    g.fillStyle = C.cyan; g.beginPath(); g.arc(96, y - 12, 30, 0, Math.PI * 2); g.fill();
+    g.fillStyle = C.bg; g.font = `600 32px ${C.mono}`; g.textAlign = 'center'; g.fillText(String(i + 1), 96, y - 1); g.textAlign = 'left';
+    g.fillStyle = C.ink; g.font = `40px ${C.sans}`; g.fillText(head, 156, y);
+    const url = sub === VEE_MCP_URL;
+    g.fillStyle = url ? C.cyan : C.mute; g.font = url ? `600 30px ${C.mono}` : `28px ${C.sans}`; g.fillText(sub, 156, y + 44);
+  });
+  g.strokeStyle = 'rgba(63,224,224,0.18)'; g.lineWidth = 2; g.beginPath(); g.moveTo(56, 946); g.lineTo(1744, 946); g.stroke();
+  g.fillStyle = C.mute; g.font = `23px ${C.mono}`;
+  g.fillText(`Claude Code: claude mcp add --transport http quantumv-library ${VEE_MCP_URL}`, 56, 996);
+  g.font = `24px ${C.sans}`;
+  g.fillText('Published sources only, never private notes · 500 searches a day shared by everyone · the tool is search_quantumv_library', 56, 1044);
+  P.tex.needsUpdate = true;
+  AI_LAB.mcpStop = { exhibit: true, floor: FI.l1, center: new THREE.Vector3(x, F.y + 2.75, A.z0), normal: new THREE.Vector3(0, 0, 1), standOff: 4.2, pitch: 0.05 };
+  hallLinks.push({ mesh: P.m, url: 'https://claude.ai/customize/connectors', floor: FI.l1, stop: AI_LAB.mcpStop });
 }
 /* Provably fair draws through the live API (since 2026-11-25): api.quantumv.dev's /qrng/commit and /qrng/draw, algorithm
    qv-fair-v1, the same as quantumv.dev/fair and its js/qv-fair.js. The loot chest and the lottery drum (and the Platform world's
@@ -9541,6 +9573,7 @@ function veeDestination(id) {
     case 'quantum-attacks': return QATTACK_STOP;
     case 'quantum-memory': return stand(P('memory'), 4);
     case 'clu': return AI_LAB.stops[2];
+    case 'vee-mcp': return AI_LAB.mcpStop;
     case 'entropy-room': return ENTROPY_ROOM.stops.coins;
     case 'loot-chest': return ENTROPY_ROOM.stops.loot;
     case 'slots': return ENTROPY_ROOM.stops.slots;
@@ -10064,7 +10097,7 @@ Promise.all([
   document.getElementById('loading').remove();
   const hash = location.hash.slice(1); const floorHash = FLOORS.findIndex(F => F.id === hash);   // #b1, #l1 … #l4: land on that floor, at its lift door
   if (floorHash >= 0) placeOnFloor(floorHash);
-  const deep = paintings.find(p => p.p.id === hash) || ({ 'platform-wing': wingStop, 'double-slit': SLIT_STOP, 'cryostat-lab': CRYO_STOP, 'it-range-replay': RANGES.b3.replay, 'it-range-how': RANGES.b3.how, 'it-range-scores': RANGES.b3.scores, 'logic-range-replay': RANGES.b4.replay, 'logic-range-how': RANGES.b4.how, 'logic-range-scores': RANGES.b4.scores, 'entropy-room': ENTROPY_ROOM.stops.coins, 'loot-chest': ENTROPY_ROOM.stops.loot, slots: ENTROPY_ROOM.stops.slots, lottery: ENTROPY_ROOM.stops.lottery, dice: ENTROPY_ROOM.stops.dice, roulette: ENTROPY_ROOM.stops.roulette, blackjack: ENTROPY_ROOM.stops.blackjack, reception: hallActs.find(x => x.id === 'veeworld') })[hash] || null;
+  const deep = paintings.find(p => p.p.id === hash) || ({ 'platform-wing': wingStop, 'double-slit': SLIT_STOP, 'cryostat-lab': CRYO_STOP, 'vee-mcp': AI_LAB.mcpStop, 'it-range-replay': RANGES.b3.replay, 'it-range-how': RANGES.b3.how, 'it-range-scores': RANGES.b3.scores, 'logic-range-replay': RANGES.b4.replay, 'logic-range-how': RANGES.b4.how, 'logic-range-scores': RANGES.b4.scores, 'entropy-room': ENTROPY_ROOM.stops.coins, 'loot-chest': ENTROPY_ROOM.stops.loot, slots: ENTROPY_ROOM.stops.slots, lottery: ENTROPY_ROOM.stops.lottery, dice: ENTROPY_ROOM.stops.dice, roulette: ENTROPY_ROOM.stops.roulette, blackjack: ENTROPY_ROOM.stops.blackjack, reception: hallActs.find(x => x.id === 'veeworld') })[hash] || null;
   if (deep) { placeOnFloor(deep.floor ?? FI.l1); const pos = nearestWalkable(FLOORS[player.floor], deep.center.clone().addScaledVector(deep.normal, deep.standOff || 3.4)); player.pos.set(pos.x, FLOORS[player.floor].y + 1.7, pos.z); const d = deep.center.clone().sub(pos); player.yaw = Math.atan2(-d.x, -d.z); if (deep.pitch !== undefined) player.pitch = deep.pitch; }
   const wm = hash.match(/^(.+)-world$/);
   if (wm) { const pf = paintings.find(p => p.p.id === wm[1]) || (wm[1] === 'vee' ? veeWorldPt : null); if (pf) openWorld(pf); }
