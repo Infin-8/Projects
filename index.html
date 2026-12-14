@@ -198,6 +198,14 @@ body.in-world #askVee { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 .ask-lead input[type=email] { flex: 1; min-width: 0; font: 15px var(--body); color: var(--parchment); background: rgba(8, 10, 18, .8); border: 1px solid rgba(95, 240, 255, .45); border-radius: 3px; padding: 8px 10px; }
 .ask-lead button { font: 600 12px var(--mono); letter-spacing: .04em; color: #05080d; background: #5ff0ff; border: 0; border-radius: 3px; padding: 9px 12px; cursor: pointer; }
 .ask-lead small { flex: 1 0 100%; font-size: 11px; color: #8e99b0; }
+/* thumbs up or down on her last answer, and the note on keeping questions */
+.ask-rate { display: flex; align-items: center; gap: 6px; font: 12px var(--body); color: #8e99b0; }
+.ask-rate[hidden] { display: none; }
+.ask-rate button { font-size: 13px; background: transparent; border: 1px solid rgba(95, 240, 255, .3); border-radius: 999px; padding: 2px 9px; cursor: pointer; opacity: .75; }
+.ask-rate button:hover, .ask-rate button[aria-pressed="true"] { opacity: 1; border-color: #5ff0ff; }
+.ask-rate button[aria-pressed="true"] { background: rgba(95, 240, 255, .18); }
+.ask-rate em { font-style: normal; }
+.ask-keep { font: 10px var(--body); color: #8e99b0; opacity: .8; }
 .ask-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .ask-chips:empty { display: none; }
 .ask-chips button { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: #c8fbff; background: transparent; border: 1px solid rgba(95, 240, 255, .45); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
@@ -470,6 +478,8 @@ body:not(.in-world) #controls .world-only, body.in-world #controls .hall-only, b
   <div class="ask-chips" role="group" aria-label="Suggested questions"></div>
   <form class="ask-form" autocomplete="off"><input id="askInput" maxlength="400" placeholder="Ask Vee about the products, the builder or the hall…" aria-label="Your question for Vee" title="Vee answers from this site's own facts using Cloudflare Workers AI. Vee can still get things wrong."><button type="button" id="askMic" class="ask-icon" hidden aria-label="Hold to talk to Vee" title="Hold to talk">🎤</button><button type="button" id="askVoice" class="ask-icon" hidden aria-pressed="false" aria-label="Vee's voice: off" title="Vee's voice: off">🔇</button><button type="submit">Ask</button><button type="button" id="askClose" aria-label="Close">✕</button></form>
   <form class="ask-lead" hidden autocomplete="on"><span>Want Nathaniel to get back to you?</span><input type="email" name="email" required placeholder="you@company.com" aria-label="Your email for Nathaniel"><input class="ask-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit">Send to Nathaniel</button><small>Only Nathaniel sees it, to reply to you.</small></form>
+  <div class="ask-rate" hidden><span>Was that helpful?</span><button type="button" data-up="1" aria-label="Helpful" aria-pressed="false">👍</button><button type="button" data-up="0" aria-label="Not helpful" aria-pressed="false">👎</button><em></em></div>
+  <small class="ask-keep">Questions are kept 90 days to improve Vee's answers.</small>
   <p class="ask-live" aria-live="polite"></p>
 </section>
 <div class="hud" id="tourBar" hidden role="status" aria-live="polite"><span id="tourText"></span><button type="button" id="tourNext">Next ▸</button><button type="button" id="tourEnd">End tour</button></div>
@@ -9546,6 +9556,10 @@ function veeDestination(id) {
     case 'server-rack': return RACK_STOP;
     case 'vpn-signin': return SIGNIN_STOP;
     case 'install': return INSTALL.stop;
+    case 'it-range': return RANGES.b3.replay;
+    case 'it-range-scores': return RANGES.b3.scores;
+    case 'logic-range': return RANGES.b4.replay;
+    case 'logic-range-scores': return RANGES.b4.scores;
     case 'timeline': return { exhibit: true, floor: FI.l4, center: new THREE.Vector3(FLOORS[FI.l4].x0, FLOORS[FI.l4].y + 2.9, -2.0), normal: new THREE.Vector3(1, 0, 0), standOff: 4.2, pitch: 0.05 };
   }
   return null;
@@ -9673,6 +9687,15 @@ askLead.addEventListener('submit', async e => {
     if (g) { g.say('Sent to Nathaniel.', `He'll reply to ${email}.`, null, null); setVeeMood(g, 'happy', 5); }
   } catch (err) { btn.disabled = false; if (g) { g.say(err.message, 'Try again?', null, null); setVeeMood(g, 'apologetic', 4); } }
 });
+// thumbs up or down on her last answer: the vee-worker's /rate, with the answer's id (a second tap changes it)
+const askRate = askEl.querySelector('.ask-rate');
+askRate.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !askRate.dataset.id) return;
+  const up = b.dataset.up === '1';
+  askRate.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  askRate.querySelector('em').textContent = up ? 'Thanks!' : 'Thanks. This helps fix it.';
+  fetch(VEE_API.replace(/\/ask$/, '/rate'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: askRate.dataset.id, up }) }).catch(() => {});
+});
 async function askSend(q) {
   q = String(q || '').trim().slice(0, 400);
   if (!q || askState.busy) return;
@@ -9682,15 +9705,15 @@ async function askSend(q) {
   stopVoice(); unlockAudio();
   const g = askGuide();
   if (g) { g.say('Let me think…', q.length > 56 ? q.slice(0, 55) + '…' : q, null, null); setVeeMood(g, 'thinking', 30); }
-  let answer, go = null, mood = 'apologetic', point = null, handoff = false;
-  askLead.hidden = true;
+  let answer, go = null, mood = 'apologetic', point = null, handoff = false, logId = null;
+  askLead.hidden = true; askRate.hidden = true;
   const seenIds = visit.d.seen.filter(id => WORLD_NAMES[id]);
   try {
     const r = await fetch(VEE_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       question: q, history: askState.history.slice(-6), floor: askWhere(), looking: askLooking(),
       seen: seenIds.map(id => WORLD_NAMES[id]), unseen: unseenWorlds().map(id => WORLD_NAMES[id]), live: askLiveData() }) });
     const j = await r.json().catch(() => ({}));
-    answer = j.answer || "I can't reach my voice right now. Try again in a moment?"; go = j.go || null; mood = j.mood || 'neutral'; point = j.point || null; handoff = r.ok && !!j.handoff;
+    answer = j.answer || "I can't reach my voice right now. Try again in a moment?"; go = j.go || null; mood = j.mood || 'neutral'; point = j.point || null; handoff = r.ok && !!j.handoff; logId = r.ok && j.id || null;
     if (r.ok) askState.history.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
   } catch (e) { answer = "I can't reach my voice right now. Try again in a moment?"; }
   askLive.textContent = 'Vee: ' + answer;
@@ -9703,6 +9726,7 @@ async function askSend(q) {
   }
   askState.busy = false; askForm.querySelector('button').disabled = false;
   askChips.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  if (logId) { askRate.dataset.id = logId; askRate.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); askRate.querySelector('em').textContent = ''; askRate.hidden = false; }
   if (handoff) { askLead.hidden = false; askLead.dataset.q = q; askLead.querySelector('button').disabled = false; }   // pricing, a demo, a pilot…: offer to pass it to Nathaniel
   if (go) { veeTakeTo(go); return; }   // she's taking you there
   if (!touchUI) askInput.focus();
