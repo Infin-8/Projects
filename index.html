@@ -819,6 +819,21 @@ const WING_PROJECTS = [
     links: [['The paper', 'https://quantumv.dev/docs/research/QROM_IBM_KINGSTON.html'], ['The gates job', 'https://quantum.ibm.com/jobs/dcdhn7597ukc738r6pbg'], ['The routers job', 'https://quantum.ibm.com/jobs/dcdi7c7amn1s73aq6kfg']],
     theme: { bg: '#06141a', fg: '#f1e6cf', accent: '#3fe0e0' }, logo: null, art: s => memoryArtCanvas(s),
     floor: 'l3', pos: [-7.92, 3.1, 2.4], rotY: Math.PI / 2, size: [3.3, 3.3] },   // the south end of the west wall, after Grover Search
+  { id: 'sky', name: 'A Crowded Sky', kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Satellites and debris, live: which pairs come close?',
+    desc: 'Nearly 20,000 objects from the public catalog, each moved by the same orbit model the catalog is made for (SGP4), to scale around the Earth. To warn of collisions, every object has to be checked against every other: about 193 million pairs at every moment. Bucket space into 10 km cubes, the Birthday Table\'s idea in three dimensions, and only a few hundred pairs need a look.',
+    modules: [
+      ['HOW THEY\'RE FOUND', 'Debris has no radio and no GPS, so it is found from outside: radar for low orbits, telescopes for high ones, lasers for precise ranges, and newer sensors in orbit. Working satellites also share their own GPS positions.'],
+      ['THE CATALOG', 'The U.S. Space Force publishes the orbits of what it tracks, mostly objects 10 cm or larger; CelesTrak republishes them. Here: every active satellite and four debris clouds, 19,640 objects.'],
+      ['193 MILLION PAIRS', 'A collision warning starts by asking which objects come close. Compare each one with every other and 19,640 objects make 192,854,980 pairs, for every moment you check.'],
+      ['BUCKETS', 'Put each object in a 10 km cube of space and compare it only with its own cube and the 26 around it: a few hundred pairs instead of 193 million. The Birthday Table\'s idea, in three dimensions.'],
+      ['MOST ARE ON PURPOSE', 'Most pairs within 10 km are spacecraft docked to a station, or satellites from one launch that have not spread out yet. Some fly together by design: TerraSAR-X and TanDEM-X, a radar pair, stay within a few kilometres.'],
+      ['WHAT NO ONE CAN SEE', 'Too small to track: about a million pieces from 1 to 10 cm, and over 100 million smaller (ESA estimates). At orbital speed, a 1 cm fragment can disable a satellite.'],
+      ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from one snapshot of the catalog.']],
+    stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
+    links: [['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
+    theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
+    floor: 'l3', pos: [7.92, 3.1, 1.8], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -840,6 +855,7 @@ DRAW.flood = c => c.getContext('2d').drawImage(floodArtCanvas(), 0, 0, c.width, 
 DRAW.grover = c => c.getContext('2d').drawImage(groverArtCanvas(), 0, 0, c.width, c.height);
 DRAW.memory = c => c.getContext('2d').drawImage(memoryArtCanvas(), 0, 0, c.width, c.height);
 DRAW.shor = c => c.getContext('2d').drawImage(shorArtCanvas(), 0, 0, c.width, c.height);
+DRAW.sky = c => c.getContext('2d').drawImage(skyArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -934,7 +950,7 @@ const FLOORS = [
     annex: { x0: -17, x1: -8, z0: 0.6, z1: 9.9, h: 6, door: { z: 5.25, w: 2.4, h: 3.4 } },   // the AI Workers room, through a doorway in the west wall,
     annexE: { x0: 8, x1: 40, z0: -1.4, z1: 11.4, h: 6, door: { z: 5.0, w: 2.4, h: 3.4 } } },   // and across the lobby, the Entropy Room, through the east wall (on the light path to the lift, z 5)
   { id: 'l2', short: 'Apps', tag: 'L2', name: 'Apps', y: 10, h: 8, x0: -8, x1: 8, z0: -11, z1: 7, lightsZ: [3, -6], look: [0, 6.9, 0.06], hello: ['L2 · Apps.', 'KaizenDoku, STEADYWATCH™ HANDHELD and Recluda, all on the App Store.'] },
-  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table and the Flood; on the west wall, Shor, Grover and One Memory, Two Ways.'] },
+  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table and the Flood; on the west wall, Shor, Grover and One Memory, Two Ways; by the lift, A Crowded Sky.'] },
   { id: 'l4', short: 'Office', tag: 'L4', name: "Builder's Office", y: 26, h: 6, x0: -8, x1: 8, z0: -8, z1: 4, lightsZ: [-2], look: [0, 3.86, 0.05], hello: ["L4 · The builder's office.", 'Step through the glass door for the Resume.'] }];
 const FI = Object.fromEntries(FLOORS.map((F, i) => [F.id, i]));
 // L4's south wall, as you face it: Vee's Nesting Station and reception, her user manual and 'How Vee works' in one
@@ -1807,7 +1823,255 @@ function shorArtCanvas(size = 1024) {
   return c;
 }
 
-const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'], shor: [shorSculpture, 'The run'] };
+/* In A Crowded Sky's world (2026-12-22, step 1: one saved snapshot): every active satellite and four debris clouds from
+   CelesTrak's GP data (assets/sky-snapshot.json, made by scripts/sky-snapshot.mjs), moved with SGP4 (satellite.js 6.0.0,
+   loaded only when you step in) at 60× real time, to scale around the Earth (TEME coordinates, north up; the grid
+   turns with sidereal time). Positions are computed as keyframes a simulated minute apart, a slice of objects per
+   frame, and drawn in between (a straight line between keyframes is off by about 4 km in low orbit: invisible at this
+   scale). Every few seconds a spatial hash (10 km cubes, each object against its own cube and the 26 around it) counts
+   the candidate pairs and the pairs within 10 km, sorted into docked, launch-mates and the rest. */
+const SKYD = { data: null, loading: false, url: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
+const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
+for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx > 0 || (dx === 0 && (dy > 0 || (dy === 0 && dz > 0)))) SKY_NB.push([dx, dy, dz]);
+const SKY_COL = { P: [0.92, 0.96, 1.0], S: [0.37, 0.85, 1.0], F: [1.0, 0.45, 0.3], C: [1.0, 0.62, 0.25], I: [1.0, 0.8, 0.3], K: [1.0, 0.35, 0.55] };
+function skyLoad(done) {
+  if (SKYD.data || SKYD.loading) return;
+  SKYD.loading = true;
+  const lib = window.satellite ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SKYD.lib; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  Promise.all([lib, fetch(SKYD.url).then(r => r.ok ? r.json() : Promise.reject(r.status))]).then(([, d]) => {
+    const sat = window.satellite, recs = [], meta = [];
+    for (const o of d.objects) {
+      const [norad, name, launch, type, epoch, n, e, i, raan, argp, M, bstar, ndot, nddot] = o;
+      try {
+        const rec = sat.json2satrec({ NORAD_CAT_ID: norad, EPOCH: new Date(epoch * 1000).toISOString().slice(0, -1), MEAN_MOTION: n, ECCENTRICITY: e, INCLINATION: i,
+          RA_OF_ASC_NODE: raan, ARG_OF_PERICENTER: argp, MEAN_ANOMALY: M, BSTAR: bstar, MEAN_MOTION_DOT: ndot, MEAN_MOTION_DDOT: nddot });
+        recs.push(rec); meta.push({ norad, name, launch, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type });
+      } catch (err) { /* an element set SGP4 can't start from: left out */ }
+    }
+    SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; done && done();
+  }).catch(() => { SKYD.loading = false; SKYD.failed = true; done && done(); });
+}
+function skySculpture(P) {
+  return (g, updates) => {
+    const SKYB = '#7dd3fc', RE = 6371, ER = 0.34, K = ER / RE, GX = -1.55, GY = 2.15, SPEED = 60, STEP = 60, CHUNK = 2200;
+    // the views, cycled with E or a tap: the closer ones show three times larger, and only what they're about
+    const VIEWS = [
+      { name: 'The whole sky', scale: 1, keep: () => true },
+      { name: 'Low orbit, up close', scale: 3, low: true, keep: () => true },
+      { name: 'Debris only', scale: 3, low: true, keep: m => 'FCIK'.includes(m.type) },
+      { name: 'Starlink only', scale: 3, low: true, keep: m => m.type === 'S' }];
+    // craft worth pointing out: a marker, a label and one orbit's track
+    const FEAT = [[25544, 'ISS', '#ffffff'], [48274, 'Tiangong', '#ffd166'], [20580, 'Hubble', '#c4b5fd'], [31698, 'TerraSAR-X + TanDEM-X', '#86efac'], [36605, '', '#86efac']];   // the radar pair: one label (they fly about a kilometre apart)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: SKYB })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([['A CROWDED SKY', '600 34px "IBM Plex Mono", monospace', SKYB], ['EVERY ACTIVE SATELLITE AND FOUR DEBRIS CLOUDS · TO SCALE · 60× REAL TIME', '24px "IBM Plex Mono", monospace', '#c9d2e3']], 1536, 150, 5.4);
+    cap.position.y = 4.2; g.add(cap);
+    // everything in orbit hangs from one group, which turns slowly (so the shells read in depth) and zooms per view
+    const sky = new THREE.Group(); sky.position.set(GX, GY, 0); g.add(sky);
+    // the Earth: a dark globe with a latitude and longitude grid (no invented coastlines), turning with sidereal time
+    const earth = new THREE.Group(); sky.add(earth);
+    const ec = mk(1024, 512), ex = ec.getContext('2d');
+    ex.fillStyle = '#0a1a33'; ex.fillRect(0, 0, 1024, 512); ex.strokeStyle = 'rgba(125,211,252,0.28)'; ex.lineWidth = 2;
+    for (let i = 1; i < 12; i++) { ex.beginPath(); ex.moveTo(0, i * 512 / 12); ex.lineTo(1024, i * 512 / 12); ex.stroke(); }
+    for (let i = 0; i < 24; i++) { ex.beginPath(); ex.moveTo(i * 1024 / 24, 0); ex.lineTo(i * 1024 / 24, 512); ex.stroke(); }
+    ex.strokeStyle = 'rgba(125,211,252,0.55)'; ex.lineWidth = 3; ex.beginPath(); ex.moveTo(0, 256); ex.lineTo(1024, 256); ex.stroke();
+    earth.add(new THREE.Mesh(new THREE.SphereGeometry(ER, 64, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec) })));
+    earth.add(new THREE.Mesh(new THREE.SphereGeometry(ER * 1.04, 48, 24), new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.12, depthWrite: false })));
+    // the geostationary ring, faint, for scale (42,164 km from the Earth's centre); only in the whole-sky view
+    const geo = new THREE.Mesh(new THREE.RingGeometry(42164 * K - 0.004, 42164 * K + 0.004, 256), new THREE.MeshBasicMaterial({ color: SKYB, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    geo.rotation.x = -Math.PI / 2; sky.add(geo);
+    // the stats screen, right of the globe
+    const sc = mk(1024, 1100), sx = sc.getContext('2d'), st = new THREE.CanvasTexture(sc); st.anisotropy = 8;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * 1100 / 1024), new THREE.MeshBasicMaterial({ map: st })); scr.position.set(2.15, 2.05, -0.05); g.add(scr);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.42, 2.6, 0.06), new THREE.MeshStandardMaterial({ color: 0x0d0f14, metalness: 0.6, roughness: 0.35 })); back.position.set(2.15, 2.05, -0.1); g.add(back);
+    const L = new THREE.PointLight(0xbfe6ff, 0.8, 9, 2); L.position.set(0, 2.6, 2.6); g.add(L);
+    const hitM = new THREE.Mesh(new THREE.BoxGeometry(7.0, 3.6, 1.2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); hitM.position.y = 2.0; g.add(hitM);
+
+    const S = { pts: null, k0: null, k1: null, k2: null, t0: 0, t1: 0, t2: 0, fill: 0, sim: Date.now(), stats: null, view: 0, feat: [] };
+    const fmtN = n => n.toLocaleString('en-US');
+    const toLocal = (x, y, z, out) => out.set(x * K, z * K, -y * K);   // TEME km → the globe's frame (north up)
+    function drawStats() {
+      const x = sx, D = SKYD.data; x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1100);
+      x.strokeStyle = 'rgba(125,211,252,0.5)'; x.lineWidth = 4; x.strokeRect(10, 10, 1004, 1080);
+      x.textAlign = 'left'; x.fillStyle = SKYB; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText('THE SKY, RIGHT NOW', 50, 72);
+      if (!D) { x.fillStyle = '#c9d2e3'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(SKYD.failed ? 'The catalog did not load.' : 'Loading 19,640 orbits…', 50, 150); st.needsUpdate = true; return; }
+      const sim = new Date(S.sim);
+      x.fillStyle = '#8e99b0'; x.font = '26px "IBM Plex Mono", monospace'; x.fillText(`${sim.toISOString().slice(0, 16).replace('T', ' ')} UTC · 60× REAL TIME`, 50, 112);
+      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(`View: ${VIEWS[S.view].name}`, 50, 158);
+      x.fillStyle = SKYB; x.textAlign = 'right'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText(`${touchUI ? 'TAP' : 'E'} · NEXT VIEW`, 974, 156); x.textAlign = 'left';
+      const cnt = {}; for (const m of D.meta) cnt[m.type] = (cnt[m.type] || 0) + 1;
+      const rows = [['Starlink', cnt.S || 0, 'S'], ['Other active satellites', cnt.P || 0, 'P'], ['Fengyun-1C debris (2007 test)', cnt.F || 0, 'F'], ['Cosmos 2251 debris (2009 crash)', cnt.C || 0, 'C'], ['Iridium 33 debris (2009 crash)', cnt.I || 0, 'I'], ['Cosmos 1408 debris (2021 test)', cnt.K || 0, 'K']];
+      let y = 222;
+      for (const [label, n, t] of rows) {
+        const c = SKY_COL[t]; x.fillStyle = `rgb(${c.map(v => Math.round(v * 255)).join(',')})`; x.beginPath(); x.arc(64, y - 10, 10, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif'; x.fillText(label, 90, y);
+        x.textAlign = 'right'; x.font = '600 28px "IBM Plex Mono", monospace'; x.fillText(fmtN(n), 974, y); x.textAlign = 'left'; y += 44;
+      }
+      const N = D.meta.length, pairs = N * (N - 1) / 2;
+      x.strokeStyle = 'rgba(125,211,252,0.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(50, y - 6); x.lineTo(974, y - 6); x.stroke(); y += 44;
+      x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('EVERY PAIR, CHECKED', 50, y); x.fillText('WITH 10 KM BUCKETS', 540, y); y += 66;
+      x.fillStyle = '#f1e6cf'; x.font = '60px "Young Serif", Georgia, serif'; x.fillText(fmtN(pairs), 50, y);
+      x.fillStyle = SKYB; x.fillText(S.stats ? fmtN(S.stats.cand) : '…', 540, y); y += 38;
+      x.fillStyle = '#8e99b0'; x.font = '24px "IBM Plex Sans", sans-serif'; x.fillText('pairs to compare', 50, y); x.fillText('candidate pairs to compare', 540, y); y += 62;
+      x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('WITHIN 10 KM NOW', 50, y); y += 48;
+      if (S.stats) {
+        const T = S.stats;
+        x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif';
+        x.fillText(`${fmtN(T.close)} pairs: ${T.docked} docked to a station, ${T.mates} launch-mates,`, 50, y); y += 38;
+        x.fillText(`${T.others.length} others${T.others.length ? ', closest:' : ''}`, 50, y); y += 42;
+        x.font = '24px "IBM Plex Mono", monospace';
+        for (const [d, a, b] of T.others.slice(0, 3)) { x.fillStyle = '#f1e6cf'; x.fillText(`${a} · ${b}`.slice(0, 54), 50, y); x.fillStyle = SKYB; x.textAlign = 'right'; x.fillText(`${d.toFixed(1)} km`, 974, y); x.textAlign = 'left'; y += 34; }
+      }
+      x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Sans", sans-serif';
+      x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${D.asOf.toISOString().slice(0, 10)}.`, 50, 1030);
+      x.fillText('Screening, not a forecast: public orbits are good to about a kilometre.', 50, 1062);
+      st.needsUpdate = true;
+    }
+    function keyframe(arr, from, to, when) {
+      const sat = window.satellite, R = SKYD.data.recs, dt = new Date(when);
+      for (let i = from; i < to; i++) {
+        let p = null; try { p = sat.propagate(R[i], dt).position; } catch (e) { p = null; }
+        if (p && isFinite(p.x)) { arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; } else { arr[i * 3] = arr[i * 3 + 1] = arr[i * 3 + 2] = NaN; }
+      }
+    }
+    // one orbit ahead of each featured craft, as a line (orbits barely move in a few minutes, so it's redrawn with the counts)
+    function tracks() {
+      const sat = window.satellite, v = new THREE.Vector3();
+      for (const f of S.feat) {
+        const per = 2 * Math.PI / SKYD.data.recs[f.i].no, a = f.track.geometry.attributes.position.array;   // no: radians a minute
+        for (let k = 0; k <= 180; k++) {
+          let p = null; try { p = sat.propagate(SKYD.data.recs[f.i], new Date(S.sim + k / 180 * per * 60000)).position; } catch (e) { p = null; }
+          if (p) { toLocal(p.x, p.y, p.z, v); a[k * 3] = v.x; a[k * 3 + 1] = v.y; a[k * 3 + 2] = v.z; }
+        }
+        f.track.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+    function start() {
+      const D = SKYD.data; if (!D || S.pts) return;
+      const n = D.recs.length;
+      S.k0 = new Float64Array(n * 3); S.k1 = new Float64Array(n * 3); S.k2 = new Float64Array(n * 3);
+      S.t0 = S.sim; S.t1 = S.sim + STEP * 1000; S.t2 = S.t1 + STEP * 1000;
+      keyframe(S.k0, 0, n, S.t0); keyframe(S.k1, 0, n, S.t1); S.fill = 0;
+      const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      D.meta.forEach((m, i) => { const c = SKY_COL[m.type] || SKY_COL.P; col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; });
+      const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.pts = new THREE.Points(geom, new THREE.PointsMaterial({ size: 0.022, vertexColors: true, map: dotTex(), transparent: true, depthWrite: false, sizeAttenuation: true }));
+      S.pts.frustumCulled = false; sky.add(S.pts);
+      for (const [norad, label, color] of FEAT) {
+        const i = D.meta.findIndex(m => m.norad === norad); if (i < 0) continue;
+        const c = new THREE.Color(color);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 8), new THREE.MeshBasicMaterial({ color: c })); sky.add(dot);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: c, transparent: true, depthWrite: false, opacity: 0.9 })); glow.scale.setScalar(0.07); dot.add(glow);
+        const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(181 * 3), 3));
+        const track = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false })); track.frustumCulled = false; sky.add(track);
+        const tag = textSprite([[label, '600 56px "IBM Plex Mono", monospace', color]], label.length > 10 ? 1100 : 640, 100, label.length > 10 ? 1.45 : 0.85); tag.material.depthTest = false; tag.renderOrder = 5; tag.visible = !!label; g.add(tag);
+        S.feat.push({ i, dot, track, tag, label });
+      }
+      tracks(); screen(); drawStats();
+    }
+    // the bucket count: candidates (own cube and the 26 around it) and pairs within 10 km, sorted into kinds
+    function screen() {
+      const D = SKYD.data, A = S.k1, n = D.recs.length, C = 10, OFF = 5000, W = 10000, m = new Map();
+      for (let i = 0; i < n; i++) {
+        const x = A[i * 3]; if (!isFinite(x)) continue;
+        const k = (Math.floor(x / C) + OFF) * W * W + (Math.floor(A[i * 3 + 1] / C) + OFF) * W + (Math.floor(A[i * 3 + 2] / C) + OFF);
+        const l = m.get(k); if (l) l.push(i); else m.set(k, [i]);
+      }
+      let cand = 0, docked = 0, mates = 0; const others = [];
+      for (const [k, list] of m) {
+        for (const [dx, dy, dz] of SKY_NB) {   // its own cube and the 13 "forward" neighbours: each pair of cubes once
+          const l2 = m.get(k + dx * W * W + dy * W + dz); if (!l2) continue;
+          const own = !dx && !dy && !dz;
+          for (const i of list) for (const j of l2) {
+            if (own && j <= i) continue; cand++;
+            const d = Math.hypot(A[i * 3] - A[j * 3], A[i * 3 + 1] - A[j * 3 + 1], A[i * 3 + 2] - A[j * 3 + 2]);
+            if (d >= 10) continue;
+            const a = D.meta[i], b = D.meta[j];
+            if (d < 0.5) docked++; else if (a.launch.slice(0, 8) === b.launch.slice(0, 8)) mates++; else others.push([d, a.name, b.name]);
+          }
+        }
+      }
+      others.sort((p, q) => p[0] - q[0]);
+      S.stats = { cand, close: docked + mates + others.length, docked, mates, others };
+    }
+    drawStats(); skyLoad(() => { start(); drawStats(); });
+    let statT = 0, drawT = 0;
+    const v = new THREE.Vector3(), wp = new THREE.Vector3(), wc = new THREE.Vector3(), wcam = new THREE.Vector3(), LOW2 = (RE + 2500) ** 2;
+    updates.push(dt => {
+      // the turn and the zoom
+      if (!reduceMotion) sky.rotation.y += dt * Math.PI * 2 / 150;
+      const want = VIEWS[S.view].scale, cur = sky.scale.x, next = cur + (want - cur) * Math.min(1, dt * 3);
+      sky.scale.setScalar(next); geo.visible = S.view === 0 && next < 1.05;
+      if (S.pts) S.pts.material.size = 0.022 * Math.sqrt(next);
+      if (!S.pts) return;
+      const n = SKYD.data.recs.length, view = VIEWS[S.view], meta = SKYD.data.meta;
+      // the next keyframe, a slice a frame
+      if (S.fill < n) { const to = Math.min(n, S.fill + CHUNK); keyframe(S.k2, S.fill, to, S.t2); S.fill = to; }
+      S.sim += dt * 1000 * SPEED;
+      if (S.sim >= S.t1) {
+        if (S.fill < n) S.sim = S.t1;   // the next keyframe isn't ready: wait on this one
+        else { const k = S.k0; S.k0 = S.k1; S.k1 = S.k2; S.k2 = k; S.t0 = S.t1; S.t1 = S.t2; S.t2 = S.t1 + STEP * 1000; S.fill = 0; }
+      }
+      const f = Math.min(1, Math.max(0, (S.sim - S.t0) / (S.t1 - S.t0))), pos = S.pts.geometry.attributes.position.array;
+      for (let i = 0, j = 0; i < n * 3; i += 3, j++) {
+        const x = S.k0[i] + (S.k1[i] - S.k0[i]) * f, y = S.k0[i + 1] + (S.k1[i + 1] - S.k0[i + 1]) * f, z = S.k0[i + 2] + (S.k1[i + 2] - S.k0[i + 2]) * f;
+        // hidden: parked at the Earth's centre, inside the globe
+        if (!isFinite(x) || !view.keep(meta[j]) || (view.low && x * x + y * y + z * z > LOW2)) { pos[i] = pos[i + 1] = pos[i + 2] = 0; continue; }
+        pos[i] = x * K; pos[i + 1] = z * K; pos[i + 2] = -y * K;
+      }
+      S.pts.geometry.attributes.position.needsUpdate = true;
+      for (const ft of S.feat) {   // markers ride with their dots; labels sit just above, upright and unscaled
+        const i = ft.i * 3; ft.dot.position.set(pos[i], pos[i + 1], pos[i + 2]);
+        toLocal(S.k0[i] + (S.k1[i] - S.k0[i]) * f, S.k0[i + 1] + (S.k1[i + 1] - S.k0[i + 1]) * f, S.k0[i + 2] + (S.k1[i + 2] - S.k0[i + 2]) * f, ft.dot.position);
+        ft.dot.scale.setScalar(1 / Math.sqrt(sky.scale.x));
+        // out from the Earth's centre, a little above; hidden while the craft is behind the Earth as you see it
+        ft.dot.getWorldPosition(wp); sky.getWorldPosition(wc); camera.getWorldPosition(wcam);
+        const rd = wcam.clone().sub(wp), len = rd.length(); rd.divideScalar(len);
+        const oc = wp.clone().sub(wc), bb = oc.dot(rd), cc = oc.lengthSq() - (ER * sky.scale.x) ** 2, disc = bb * bb - cc;
+        ft.tag.visible = !!ft.label && !(disc > 0 && -bb - Math.sqrt(disc) > 0 && -bb - Math.sqrt(disc) < len);
+        v.copy(ft.dot.position).applyEuler(sky.rotation).multiplyScalar(sky.scale.x);
+        const out = v.clone().normalize().multiplyScalar(0.13);
+        ft.tag.position.set(sky.position.x + v.x + out.x, sky.position.y + v.y + out.y + 0.05, sky.position.z + v.z + out.z);
+      }
+      earth.rotation.y = window.satellite.gstime(new Date(S.sim));   // the grid turns with the Earth (sidereal time)
+      statT += dt; drawT += dt;
+      if (statT > 10) { statT = 0; screen(); tracks(); drawStats(); drawT = 0; }
+      else if (drawT > 1) { drawT = 0; drawStats(); }   // the clock
+    });
+    return { info: { title: 'The sky', text: `Every active satellite and four debris clouds from the public catalog, moved in your browser with SGP4 at 60× real time, to scale. The ISS, Tiangong, Hubble and the TerraSAR-X/TanDEM-X radar pair are labelled, each with one orbit ahead. The screen counts every pair against the pairs a 10 km spatial hash leaves to check. ${touchUI ? 'Tap' : 'Press E'} for the next view: low orbit up close, debris only, Starlink only.` },
+      standOff: 6.8, pitch: 0.1, actVerb: () => 'Next view', act: () => { S.view = (S.view + 1) % VIEWS.length; drawStats(); } };
+  };
+}
+// A Crowded Sky's portrait: the Earth with its crowded low orbit, a few navigation satellites and the geostationary ring
+function skyArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024, cx = size / 2, cy = size * 0.42;
+  const bg = g.createRadialGradient(cx, cy, 40, cx, cy, size * 0.7); bg.addColorStop(0, '#0b2040'); bg.addColorStop(1, '#04060c');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.strokeStyle = 'rgba(125,211,252,0.35)'; g.lineWidth = 2 * k; g.beginPath(); g.ellipse(cx, cy, 380 * k, 95 * k, 0, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2; g.fillStyle = '#e8f4ff'; g.beginPath(); g.arc(cx + Math.cos(a) * 380 * k, cy + Math.sin(a) * 95 * k, 3.2 * k, 0, Math.PI * 2); g.fill(); }
+  const er = 120 * k, eg = g.createRadialGradient(cx - 30 * k, cy - 30 * k, 10, cx, cy, er); eg.addColorStop(0, '#1d4f8f'); eg.addColorStop(1, '#0a1a33');
+  for (let i = 0; i < 1400; i++) {   // the low orbit shell, behind the Earth first
+    const a = rnd() * Math.PI * 2, b = Math.acos(rnd() * 2 - 1), r = er * (1.06 + rnd() * 0.14), z = Math.sin(b) * Math.sin(a);
+    if (z > 0) continue; const red = rnd() < 0.14; g.fillStyle = red ? 'rgba(255,120,80,0.8)' : 'rgba(220,240,255,0.75)';
+    g.fillRect(cx + r * Math.sin(b) * Math.cos(a), cy + r * Math.cos(b), 2.4 * k, 2.4 * k);
+  }
+  g.fillStyle = eg; g.beginPath(); g.arc(cx, cy, er, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(125,211,252,0.5)'; g.lineWidth = 1.5 * k;
+  for (let i = -2; i <= 2; i++) { g.beginPath(); g.ellipse(cx, cy + i * er * 0.36, Math.sqrt(1 - (i * 0.36) ** 2) * er, er * 0.08, 0, 0, Math.PI * 2); g.stroke(); }
+  seed = 7;
+  for (let i = 0; i < 1400; i++) {   // and in front of it
+    const a = rnd() * Math.PI * 2, b = Math.acos(rnd() * 2 - 1), r = er * (1.06 + rnd() * 0.14), z = Math.sin(b) * Math.sin(a);
+    if (z <= 0) continue; const red = rnd() < 0.14; g.fillStyle = red ? 'rgba(255,120,80,0.9)' : 'rgba(230,245,255,0.9)';
+    g.fillRect(cx + r * Math.sin(b) * Math.cos(a), cy + r * Math.cos(b), 2.4 * k, 2.4 * k);
+  }
+  g.textAlign = 'center';
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('A Crowded Sky', cx, size * 0.86);
+  g.fillStyle = '#7dd3fc'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('19,640 OBJECTS · LIVE ORBITS', cx, size * 0.92);
+  return c;
+}
+
+const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'], shor: [shorSculpture, 'The run'], sky: [skySculpture, 'The sky'] };
 for (const P of WING_PROJECTS) { const [make, title] = WING_SCULPTURES[P.id] || [oidcSculpture, 'Live sign-in']; P.sculpture = make(P); P.coreTitle = title; }
 
 /* ---------- Cryostat ----------
@@ -6128,7 +6392,7 @@ const LIGHT_PATHS = (() => {
   { const E = L1.annexE; add(FI.l1, X, E.door.z, E.x1 - 6.2, E.door.z); }   // on from the lift branch, through the Entropy Room's doorway, down its aisle to the coin table
   add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6); add(FI.b1, B1.x1 - 4.2, 1.6, B1.x1 - 4.2, 5.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
   add(FI.l2, X, door, X, 1.4); add(FI.l2, X, 1.4, -3.6, 1.4); add(FI.l2, -3.6, 1.4, -5.6, 1.4); add(FI.l2, -4.6, 1.4, -4.6, -3.95);   // and along the Recluda devices add(FI.l2, -3.6, 1.4, -3.6, 3.3); add(FI.l2, 3.6, 1.4, 3.6, 3.3);
-  add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front);
+  add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front); add(FI.l3, X, 0.8, X, 1.8);   /* and on to A Crowded Sky, on the east wall */
   add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, 0.8, -4.3, 2.4); add(FI.l3, -4.3, 2.4, -6.3, 2.4); add(FI.l3, -4.3, -7.3, -4.3, -8.6); add(FI.l3, -4.3, -8.6, -6.3, -8.6); add(FI.l3, -4.3, -7.3, 0, -7.3);
   // B2: out of the lift (door at z -2.85), straight to the rack, and branches to the Recluda wall and Recluda VPN
   add(FI.b2, X, door, X, -1.2); add(FI.b2, X, -1.2, GATE.x + GATE.w / 2 + 0.4, -1.2);   // to the glass server room's front
@@ -7280,8 +7544,8 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'shor', 'oidc', 'about', 'vee'];
-const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', memory: 'One Memory, Two Ways', shor: "Shor's Algorithm", oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'shor', 'sky', 'oidc', 'about', 'vee'];
+const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', memory: 'One Memory, Two Ways', shor: "Shor's Algorithm", sky: 'A Crowded Sky', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
   try { const r = JSON.parse(localStorage.getItem(VISIT_KEY)); if (r && Array.isArray(r.seen)) d = Object.assign(d, r); } catch (e) {}
@@ -7390,7 +7654,7 @@ function hallTourStops() {
   if (GHZ.stop) stops.push({ ...GHZ.stop, line: 'How many qubits can share one state?', sub: 'Certified entanglement of up to 20 qubits on ibm_kingston, population and coherence both measured.' });
   stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
-  for (const id of ['shor', 'grover', 'memory', 'birthday', 'flood']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  for (const id of ['shor', 'grover', 'memory', 'birthday', 'flood', 'sky']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   if (PLATFORM_WALL.stop) stops.push({ ...PLATFORM_WALL.stop, line: 'Eight qubits, one byte.', sub: 'The same public shots, replayed on eight qubits. The service on the right is what that hardware seeded.' });
   stops.push({ ...RACK_STOP, standOff: 4.4, line: 'B2 · Recluda.', sub: 'The server room. Recluda Server runs on any Linux server, or a Raspberry Pi.' });
   stops.push({ ...SIGNIN_STOP, line: 'A VPN sign-in, on a loop.', sub: 'The VPN asks the rack, the push relay reaches the phone, Face ID approves.' });
@@ -9560,7 +9824,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'shor': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'shor': case 'sky': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };

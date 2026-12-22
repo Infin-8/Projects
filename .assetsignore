@@ -8,3 +8,4 @@ _t_*
 *.local
 worker.js
 .github
+scripts
