@@ -1,0 +1,35 @@
+# A Crowded Sky (L3): refresh the satellite catalog every 6 hours.
+# Fetches CelesTrak's GP data (5 requests; CelesTrak updates every 2 hours and refuses repeats within 2), checks it,
+# and writes it to the hall's KV namespace HALL_SKY as "sky.json", which worker.js serves at hall.quantumv.dev/sky.json.
+# A failed run publishes nothing, so the hall keeps the last good catalog (or the committed snapshot).
+# Secrets: CLOUDFLARE_API_TOKEN (Account › Workers KV Storage › Edit, on this account only), CLOUDFLARE_ACCOUNT_ID.
+name: Sky catalog
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # 00:17, 06:17, 12:17, 18:17 UTC
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: sky
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            wrangler.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and check the catalog
+        run: node scripts/sky-snapshot.mjs --out "$RUNNER_TEMP/sky.json"
+      - name: Upload to KV
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 kv key put sky.json --path "$RUNNER_TEMP/sky.json" --namespace-id d0d523be559c413b9b774e81ab35765c --remote

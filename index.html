@@ -1824,13 +1824,13 @@ function shorArtCanvas(size = 1024) {
 }
 
 /* In A Crowded Sky's world (2026-12-22, step 1: one saved snapshot): every active satellite and four debris clouds from
-   CelesTrak's GP data (assets/sky-snapshot.json, made by scripts/sky-snapshot.mjs), moved with SGP4 (satellite.js 6.0.0,
+   CelesTrak's GP data (/sky.json, refreshed every 6 hours by .github/workflows/sky.yml; assets/sky-snapshot.json if that fails), moved with SGP4 (satellite.js 6.0.0,
    loaded only when you step in) at 60× real time, to scale around the Earth (TEME coordinates, north up; the grid
    turns with sidereal time). Positions are computed as keyframes a simulated minute apart, a slice of objects per
    frame, and drawn in between (a straight line between keyframes is off by about 4 km in low orbit: invisible at this
    scale). Every few seconds a spatial hash (10 km cubes, each object against its own cube and the 26 around it) counts
    the candidate pairs and the pairs within 10 km, sorted into docked, launch-mates and the rest. */
-const SKYD = { data: null, loading: false, url: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
+const SKYD = { data: null, loading: false, url: '/sky.json', fallback: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
 const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
 for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx > 0 || (dx === 0 && (dy > 0 || (dy === 0 && dz > 0)))) SKY_NB.push([dx, dy, dz]);
 const SKY_COL = { P: [0.92, 0.96, 1.0], S: [0.37, 0.85, 1.0], F: [1.0, 0.45, 0.3], C: [1.0, 0.62, 0.25], I: [1.0, 0.8, 0.3], K: [1.0, 0.35, 0.55] };
@@ -1838,7 +1838,8 @@ function skyLoad(done) {
   if (SKYD.data || SKYD.loading) return;
   SKYD.loading = true;
   const lib = window.satellite ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SKYD.lib; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-  Promise.all([lib, fetch(SKYD.url).then(r => r.ok ? r.json() : Promise.reject(r.status))]).then(([, d]) => {
+  const json = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  Promise.all([lib, json(SKYD.url).catch(() => json(SKYD.fallback))]).then(([, d]) => {
     const sat = window.satellite, recs = [], meta = [];
     for (const o of d.objects) {
       const [norad, name, launch, type, epoch, n, e, i, raan, argp, M, bstar, ndot, nddot] = o;

@@ -13,3 +13,8 @@ routes = [
 directory = "."
 binding = "ASSETS"
 run_worker_first = true   # every request goes through worker.js first, so the old address can redirect
+
+# A Crowded Sky's live catalog: .github/workflows/sky.yml writes "sky.json" here every 6 hours; worker.js serves it at /sky.json
+[[kv_namespaces]]
+binding = "HALL_SKY"
+id = "d0d523be559c413b9b774e81ab35765c"

@@ -10,6 +10,14 @@ export default {
       url.protocol = 'https:'; url.hostname = HOME; url.port = '';
       return Response.redirect(url.toString(), 301);
     }
+    // A Crowded Sky's catalog, refreshed every 6 hours by the GitHub Action (.github/workflows/sky.yml); the
+    // snapshot committed in assets/ if KV is empty or unreachable. Edge-cached for 10 minutes.
+    if (url.pathname === '/sky.json') {
+      const live = env.HALL_SKY && await env.HALL_SKY.get('sky.json', { type: 'stream', cacheTtl: 600 }).catch(() => null);
+      if (live) return new Response(live, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Sky-Source': 'kv' } });
+      const snap = await env.ASSETS.fetch(new Request(new URL('/assets/sky-snapshot.json', url), req));
+      return new Response(snap.body, { status: snap.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Sky-Source': 'snapshot' } });
+    }
     return env.ASSETS.fetch(req);
   },
 };
