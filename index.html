@@ -824,12 +824,12 @@ const WING_PROJECTS = [
     desc: 'Nearly 20,000 objects from the public catalog, each moved by the same orbit model the catalog is made for (SGP4), to scale around the Earth. To warn of collisions, every object has to be checked against every other: about 193 million pairs at every moment. Bucket space into 10 km cubes, the Birthday Table\'s idea in three dimensions, and only a few hundred pairs need a look.',
     modules: [
       ['HOW THEY\'RE FOUND', 'Debris has no radio and no GPS, so it is found from outside: radar for low orbits, telescopes for high ones, lasers for precise ranges, and newer sensors in orbit. Working satellites also share their own GPS positions.'],
-      ['THE CATALOG', 'The U.S. Space Force publishes the orbits of what it tracks, mostly objects 10 cm or larger; CelesTrak republishes them. Here: every active satellite and four debris clouds, 19,640 objects.'],
-      ['193 MILLION PAIRS', 'A collision warning starts by asking which objects come close. Compare each one with every other and 19,640 objects make 192,854,980 pairs, for every moment you check.'],
+      ['THE CATALOG', 'The U.S. Space Force publishes the orbits of what it tracks, mostly objects 10 cm or larger; CelesTrak republishes them. Here: every active satellite and four debris clouds, nearly 20,000 objects, refreshed every 6 hours.'],
+      ['193 MILLION PAIRS', 'A collision warning starts by asking which objects come close. Compare each one with every other and nearly 20,000 objects make about 193 million pairs, for every moment you check.'],
       ['BUCKETS', 'Put each object in a 10 km cube of space and compare it only with its own cube and the 26 around it: a few hundred pairs instead of 193 million. The Birthday Table\'s idea, in three dimensions.'],
       ['MOST ARE ON PURPOSE', 'Most pairs within 10 km are spacecraft docked to a station, or satellites from one launch that have not spread out yet. Some fly together by design: TerraSAR-X and TanDEM-X, a radar pair, stay within a few kilometres.'],
       ['WHAT NO ONE CAN SEE', 'Too small to track: about a million pieces from 1 to 10 cm, and over 100 million smaller (ESA estimates). At orbital speed, a 1 cm fragment can disable a satellite.'],
-      ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from one snapshot of the catalog.']],
+      ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from the catalog, refreshed every 6 hours.']],
     stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
     links: [['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
     theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
@@ -1898,7 +1898,7 @@ function skySculpture(P) {
       const x = sx, D = SKYD.data; x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1100);
       x.strokeStyle = 'rgba(125,211,252,0.5)'; x.lineWidth = 4; x.strokeRect(10, 10, 1004, 1080);
       x.textAlign = 'left'; x.fillStyle = SKYB; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText('THE SKY, RIGHT NOW', 50, 72);
-      if (!D) { x.fillStyle = '#c9d2e3'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(SKYD.failed ? 'The catalog did not load.' : 'Loading 19,640 orbits…', 50, 150); st.needsUpdate = true; return; }
+      if (!D) { x.fillStyle = '#c9d2e3'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(SKYD.failed ? 'The catalog did not load.' : 'Loading the orbits…', 50, 150); st.needsUpdate = true; return; }
       const sim = new Date(S.sim);
       x.fillStyle = '#8e99b0'; x.font = '26px "IBM Plex Mono", monospace'; x.fillText(`${sim.toISOString().slice(0, 16).replace('T', ' ')} UTC · 60× REAL TIME`, 50, 112);
       x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(`View: ${VIEWS[S.view].name}`, 50, 158);
@@ -2103,7 +2103,7 @@ function skyArtCanvas(size = 1024) {
   }
   g.textAlign = 'center';
   g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('A Crowded Sky', cx, size * 0.86);
-  g.fillStyle = '#7dd3fc'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('19,640 OBJECTS · LIVE ORBITS', cx, size * 0.92);
+  g.fillStyle = '#7dd3fc'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('NEARLY 20,000 OBJECTS · LIVE ORBITS', cx, size * 0.92);
   return c;
 }
 
