@@ -828,6 +828,7 @@ const WING_PROJECTS = [
       ['193 MILLION PAIRS', 'A collision warning starts by asking which objects come close. Compare each one with every other and nearly 20,000 objects make about 193 million pairs, for every moment you check.'],
       ['BUCKETS', 'Put each object in a 10 km cube of space and compare it only with its own cube and the 26 around it: a few hundred pairs instead of 193 million. The Birthday Table\'s idea, in three dimensions.'],
       ['MOST ARE ON PURPOSE', 'Most pairs within 10 km are spacecraft docked to a station, or satellites from one launch that have not spread out yet. Some fly together by design: TerraSAR-X and TanDEM-X, a radar pair, stay within a few kilometres.'],
+      ['THE GEOSTATIONARY BELT', '36,000 km up, satellites keep pace with the turning Earth. Nothing up there falls back, so debris stays for good: the belt is a protected region, and satellites retire to a graveyard orbit about 300 km higher. This catalog has no debris from up there.'],
       ['WHAT NO ONE CAN SEE', 'Too small to track: about a million pieces from 1 to 10 cm, and over 100 million smaller (ESA estimates). At orbital speed, a 1 cm fragment can disable a satellite.'],
       ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from the catalog, refreshed every 6 hours.']],
     stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
@@ -1831,6 +1832,26 @@ function shorArtCanvas(size = 1024) {
    scale). Every few seconds a spatial hash (10 km cubes, each object against its own cube and the 26 around it) counts
    the candidate pairs and the pairs within 10 km, sorted into docked, launch-mates and the rest. */
 const SKYD = { data: null, loading: false, url: '/sky.json', fallback: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
+const SKY_PTR = { x: 0, y: 0, t: 0 };
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { SKY_PTR.x = e.clientX; SKY_PTR.y = e.clientY; SKY_PTR.t = performance.now(); } }, { passive: true });
+let SKY_UI = null;
+function skyUI() {
+  if (SKY_UI) { SKY_UI.card.hidden = true; SKY_UI.labs.innerHTML = ''; return SKY_UI; }
+  const st = document.createElement('style');
+  st.textContent = `#skyUI { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+    #skyUI .sky-lab { position: absolute; left: 0; top: 0; font: 500 11px "IBM Plex Mono", ui-monospace, monospace; color: #e6f4ff; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px #000; will-change: transform; }
+    #skyUI .sky-lab.kS { color: #9fe3ff; } #skyUI .sky-lab.kF, #skyUI .sky-lab.kC, #skyUI .sky-lab.kI, #skyUI .sky-lab.kK { color: #ffb48a; }
+    #skyUI .sky-card { position: absolute; left: 16px; top: 120px; width: min(320px, calc(100vw - 32px)); pointer-events: auto; background: rgba(7,9,15,.92); border: 1px solid rgba(125,211,252,.55); border-radius: 10px; padding: 12px 14px; color: #c9d2e3; font: 13px "IBM Plex Sans", system-ui, sans-serif; }
+    #skyUI .sky-card b { display: block; color: #fff; font: 600 15px "IBM Plex Mono", monospace; padding-right: 22px; } #skyUI .sky-card .k { color: #7dd3fc; font-size: 12px; }
+    #skyUI .sky-card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 0; } #skyUI .sky-card dt { color: #8e99b0; } #skyUI .sky-card dd { margin: 0; }
+    #skyUI .sky-card .x { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: #8e99b0; font-size: 20px; cursor: pointer; }
+    body:not(.in-world) #skyUI { display: none; } body.touring #skyUI .sky-lab { display: none; }`;
+  document.head.appendChild(st);
+  const root = document.createElement('div'); root.id = 'skyUI'; root.innerHTML = '<div class="labs"></div><div class="sky-card" hidden></div>'; document.body.appendChild(root);
+  SKY_UI = { root, labs: root.querySelector('.labs'), card: root.querySelector('.sky-card') };
+  setInterval(() => { if (!world || world.pt.p.id !== 'sky') root.hidden = true; }, 400);   // another world, or the hall
+  return SKY_UI;
+}
 const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
 for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx > 0 || (dx === 0 && (dy > 0 || (dy === 0 && dz > 0)))) SKY_NB.push([dx, dy, dz]);
 const SKY_COL = { P: [0.92, 0.96, 1.0], S: [0.37, 0.85, 1.0], F: [1.0, 0.45, 0.3], C: [1.0, 0.62, 0.25], I: [1.0, 0.8, 0.3], K: [1.0, 0.35, 0.55] };
@@ -1846,7 +1867,7 @@ function skyLoad(done) {
       try {
         const rec = sat.json2satrec({ NORAD_CAT_ID: norad, EPOCH: new Date(epoch * 1000).toISOString().slice(0, -1), MEAN_MOTION: n, ECCENTRICITY: e, INCLINATION: i,
           RA_OF_ASC_NODE: raan, ARG_OF_PERICENTER: argp, MEAN_ANOMALY: M, BSTAR: bstar, MEAN_MOTION_DOT: ndot, MEAN_MOTION_DDOT: nddot });
-        recs.push(rec); meta.push({ norad, name, launch, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type });
+        recs.push(rec); meta.push({ norad, name, launch, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type, incl: i, geo: n > 0.9 && n < 1.1 && e < 0.05 });
       } catch (err) { /* an element set SGP4 can't start from: left out */ }
     }
     SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; done && done();
@@ -1862,7 +1883,8 @@ function skySculpture(P) {
       { name: 'Low orbit, up close', scale: 3, low: true, keep: () => true },
       { name: 'Debris only', scale: 3, low: true, keep: m => 'FCIK'.includes(m.type) },
       { name: 'Starlink only', scale: 3, low: true, keep: m => m.type === 'S' },
-      { name: 'Close pairs (within 10 km)', scale: 1, pairs: true, keep: () => true }];   // only objects with a neighbour within 10 km, each pair glowing
+      { name: 'Close pairs (within 10 km)', scale: 1, pairs: true, keep: () => true },
+      { name: 'The geostationary belt', scale: 1.45, geoView: true, keep: m => m.geo }];   // every satellite named, its neighbours on the screen   // only objects with a neighbour within 10 km, each pair glowing
     // craft worth pointing out: a marker, a label and one orbit's track
     const FEAT = [[25544, 'ISS', '#ffffff'], [48274, 'Tiangong', '#ffd166'], [20580, 'Hubble', '#c4b5fd'], [31698, 'TerraSAR-X + TanDEM-X', '#86efac'], [36605, '', '#86efac']];   // the radar pair: one label (they fly about a kilometre apart)
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
@@ -1951,6 +1973,7 @@ function skySculpture(P) {
         }
       }
       if (VIEWS[S.view].pairs) { drawCalls(x); st.needsUpdate = true; return; }
+      if (VIEWS[S.view].geoView) { drawGeo(x); st.needsUpdate = true; return; }
       const cnt = {}; for (const m of D.meta) cnt[m.type] = (cnt[m.type] || 0) + 1;
       const rows = [['Starlink', cnt.S || 0, 'S'], ['Other active satellites', cnt.P || 0, 'P'], ['Fengyun-1C debris (2007 test)', cnt.F || 0, 'F'], ['Cosmos 2251 debris (2009 crash)', cnt.C || 0, 'C'], ['Iridium 33 debris (2009 crash)', cnt.I || 0, 'I'], ['Cosmos 1408 debris (2021 test)', cnt.K || 0, 'K']];
       let y = 244;
@@ -1978,6 +2001,24 @@ function skySculpture(P) {
       x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${D.asOf.toISOString().slice(0, 10)}.`, 50, 1030);
       x.fillText('Screening, not a forecast: public orbits are good to about a kilometre.', 50, 1062);
       st.needsUpdate = true;
+    }
+    // the geostationary view's panel: the belt, and the next 24 hours' closest neighbours there (any speed, within 10 km)
+    function drawGeo(x) {
+      const C = SKYD.cc, nGeo = SKYD.data.meta.filter(m => m.geo).length; let y = 250;
+      x.fillStyle = '#f1e6cf'; x.font = '46px "Young Serif", Georgia, serif'; x.fillText(fmtN(nGeo), 50, y);
+      x.fillStyle = '#8e99b0'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText('geostationary satellites, about 36,000 km up, each named on the globe', 50, y + 30); y += 84;
+      x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('NEIGHBOURS WITHIN 10 KM · NEXT 24 HOURS', 50, y); y += 44;
+      const list = C && C.geo ? C.geo : null;
+      if (!list) { x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText('Loading…', 50, y); y += 50; }
+      else for (const e of list.slice(0, 8)) {
+        x.font = '22px "IBM Plex Mono", monospace'; x.fillStyle = e.kind === 'docked' ? '#c9d2e3' : '#f1e6cf';
+        x.fillText(`${e.a.name} · ${e.b.name}`.slice(0, 44), 50, y);
+        x.textAlign = 'right'; x.fillStyle = '#f1e6cf'; x.fillText(`${e.miss.toFixed(1)} km`, 840, y); x.fillStyle = '#8e99b0'; x.fillText(e.kind === 'docked' ? 'docked' : `${(e.speed * 1000).toFixed(0)} m/s`, 974, y); x.textAlign = 'left'; y += 36;
+      }
+      y += 14; x.fillStyle = '#c9d2e3'; x.font = '24px "IBM Plex Sans", sans-serif';
+      for (const l of ['Neighbours here drift past at metres a second. Most share a slot', 'on purpose and are kept apart with small burns; MEV-2 is a', 'servicing craft docked to Intelsat 10-02 to extend its life.', '', 'Nothing up here falls back to Earth, so debris stays for good. The', 'belt is a protected region, and satellites retire about 300 km higher.', "This catalog has no geostationary debris: it isn't published openly."]) { x.fillText(l, 50, y); y += 32; }
+      x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Sans", sans-serif';
+      x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${SKYD.data.asOf.toISOString().slice(0, 10)}.`, 50, 1062);
     }
     // the close-pairs view's panel: the next 24 hours' closest passes (scripts/sky-closecalls.mjs, every 6 hours), then what's within 10 km now
     function drawCalls(x) {
@@ -2088,6 +2129,99 @@ function skySculpture(P) {
         sp.material.depthTest = false; sp.renderOrder = 6; g.add(sp); S.tags.push({ sp, i });
       }
     }
+    /* Names. Labels for what's near your pointer (or the middle of the view on a touch screen), up to 24 that don't overlap,
+       chosen four times a second and moved every frame; in the geostationary view, every satellite that fits. Tap a dot for its
+       card: what it is, how high and fast, when it was launched, its orbit drawn, and its closest pass in the next 24 hours. The
+       labels and the card are HTML over the 3D view (crisp, and cheap enough for dozens). */
+    const UI = skyUI(), LABELS = [], pv3 = new THREE.Vector3(), cam = new THREE.Vector3();
+    for (let k = 0; k < 90; k++) { const d = document.createElement('div'); d.className = 'sky-lab'; d.hidden = true; UI.labs.appendChild(d); LABELS.push({ d, i: -1 }); }
+    const KIND = { S: 'Starlink satellite', P: 'satellite', F: 'Fengyun-1C debris (2007 anti-satellite test)', C: 'Cosmos 2251 debris (2009 collision)', I: 'Iridium 33 debris (2009 collision)', K: 'Cosmos 1408 debris (2021 anti-satellite test)' };
+    const pickMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.95 })); pickMark.scale.setScalar(0.06); pickMark.visible = false; sky.add(pickMark);
+    const pickTrack = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 181 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
+    pickTrack.frustumCulled = false; pickTrack.visible = false; sky.add(pickTrack);
+    // where object i is on screen now: { x, y } in CSS pixels, or null (off screen, hidden or behind the Earth)
+    function screenOf(i, P) {
+      const a = P[i * 3], b = P[i * 3 + 1], c = P[i * 3 + 2]; if (!a && !b && !c) return null;   // hidden objects sit at the Earth's centre
+      pv3.set(a, b, c).applyMatrix4(sky.matrixWorld);
+      const rd = cam.clone().sub(pv3), len = rd.length(); rd.divideScalar(len);
+      const oc = pv3.clone().sub(wc), bb = oc.dot(rd), cc2 = oc.lengthSq() - (ER * sky.scale.x) ** 2, disc = bb * bb - cc2;
+      if (disc > 0 && -bb - Math.sqrt(disc) > 0 && -bb - Math.sqrt(disc) < len) return null;   // behind the Earth
+      pv3.project(camera); if (pv3.z > 1 || pv3.x < -1.05 || pv3.x > 1.05 || pv3.y < -1.05 || pv3.y > 1.05) return null;
+      return { x: (pv3.x + 1) / 2 * innerWidth, y: (1 - pv3.y) / 2 * innerHeight };
+    }
+    const nearGlobe = () => { sky.getWorldPosition(wc); camera.getWorldPosition(cam); return world && cam.distanceTo(wc) < 11 && !tour; };
+    function chooseLabels() {
+      for (const L of LABELS) { L.i = -1; L.d.hidden = true; }
+      if (!S.pts || !nearGlobe() || S.F) return;
+      sky.updateMatrixWorld();
+      const P = S.pts.geometry.attributes.position.array, n = SKYD.data.recs.length, view = VIEWS[S.view], meta = SKYD.data.meta;
+      const ptr = SKY_PTR.t && performance.now() - SKY_PTR.t < 4000 && !touchUI ? SKY_PTR : { x: innerWidth / 2, y: innerHeight * 0.45 };
+      const R = view.geoView ? 1e9 : 230, cand = [];
+      for (let i = 0; i < n; i++) {
+        const sp = screenOf(i, P); if (!sp) continue;
+        const d = Math.hypot(sp.x - ptr.x, sp.y - ptr.y); if (d > R) continue;
+        cand.push([view.geoView ? sp.x : d, i, sp]);
+      }
+      cand.sort((p, q) => p[0] - q[0]);
+      // keep clear of the screen beside the globe: its rectangle on screen counts as a label already placed
+      const corners = [[-1.15, -1.24], [1.15, -1.24], [-1.15, 1.24], [1.15, 1.24]].map(([a, b]) => { const c = scr.localToWorld(new THREE.Vector3(a, b, 0)).project(camera); return [(c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight]; });
+      const panelBox = [Math.min(...corners.map(c => c[0])), Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[0])), Math.max(...corners.map(c => c[1]))];
+      const boxes = [panelBox], MAX = view.geoView ? 90 : 24; let k = 0;
+      for (const [, i, sp] of cand) {
+        if (k >= MAX) break;
+        const name = meta[i].name, w = name.length * 6.6 + 10, box = [sp.x + 6, sp.y - 8, sp.x + 6 + w, sp.y + 8];
+        if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        boxes.push(box); const L = LABELS[k++]; L.i = i; L.d.textContent = name; L.d.className = 'sky-lab k' + meta[i].type; L.d.hidden = false;
+      }
+    }
+    function placeLabels() {
+      if (!S.pts) return;
+      sky.updateMatrixWorld(); sky.getWorldPosition(wc); camera.getWorldPosition(cam);
+      const P = S.pts.geometry.attributes.position.array;
+      for (const L of LABELS) { if (L.i < 0) continue; const sp = screenOf(L.i, P); if (!sp) { L.d.hidden = true; continue; } L.d.hidden = false; L.d.style.transform = `translate(${(sp.x + 6).toFixed(0)}px, ${(sp.y - 8).toFixed(0)}px)`; }
+    }
+    function closestPass(norad) {
+      const C = SKYD.cc; if (!C) return null;
+      const all = [...C.events, ...(C.debris || []), ...(C.geo || []), ...Object.values(C.watch || {}).flat()].filter(e => e.a.norad === norad || e.b.norad === norad);
+      return all.sort((p, q) => p.miss - q.miss)[0] || null;
+    }
+    function identify(i) {
+      const D = SKYD.data, m = D.meta[i], sat = window.satellite, rec = D.recs[i];
+      let alt = null, spd = null; try { const pv = sat.propagate(rec, new Date(S.sim)); alt = Math.hypot(pv.position.x, pv.position.y, pv.position.z) - RE; spd = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z); } catch (e) {}
+      const per = 2 * Math.PI / rec.no, yr = (m.launch || '').slice(0, 4), cp = closestPass(m.norad);
+      const other = cp && (cp.a.norad === m.norad ? cp.b : cp.a);
+      const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      UI.card.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><b>${esc2(m.name)}</b>
+        <span class="k">${esc2(m.geo ? 'geostationary ' + KIND[m.type] : KIND[m.type] || 'object')}</span>
+        <dl><dt>Height</dt><dd>${alt !== null ? fmtN(Math.round(alt)) + ' km' : '–'}</dd><dt>Speed</dt><dd>${spd !== null ? spd.toFixed(2) + ' km/s' : '–'}</dd>
+        <dt>One orbit</dt><dd>${per > 1300 ? (per / 60).toFixed(1) + ' hours' : per.toFixed(0) + ' min'} · ${m.incl.toFixed(1)}° inclination</dd>
+        <dt>Launched</dt><dd>${esc2(yr)} · ${esc2(m.launch)} · catalog no. ${m.norad}</dd>
+        <dt>Next 24 h</dt><dd>${cp ? `closest pass ${cp.miss.toFixed(2)} km from ${esc2(other.name)} at ${cp.at.slice(11, 16)} UTC` : 'not among the closest passes screened'}</dd></dl>`;
+      UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; pickMark.visible = pickTrack.visible = false; };
+      S.pick = i; pickTrack.visible = true; pickMark.visible = true; trackOf(i);
+    }
+    function trackOf(i) {
+      const sat = window.satellite, rec = SKYD.data.recs[i], per = 2 * Math.PI / rec.no, a = pickTrack.geometry.attributes.position.array, t = new THREE.Vector3();
+      for (let k = 0; k <= 180; k++) { let p = null; try { p = sat.propagate(rec, new Date(S.sim + k / 180 * per * 60000)).position; } catch (e) {} if (p) { toLocal(p.x, p.y, p.z, t); a[k * 3] = t.x; a[k * 3 + 1] = t.y; a[k * 3 + 2] = t.z; } }
+      pickTrack.geometry.attributes.position.needsUpdate = true;
+    }
+    S.pick = -1;
+    // a tap near a dot identifies it (the nearest within 24 px); anywhere else, the tap is left to the station
+    function pick(x, y) {
+      if (!S.pts) return false;
+      sky.updateMatrixWorld(); sky.getWorldPosition(wc); camera.getWorldPosition(cam);
+      const P = S.pts.geometry.attributes.position.array, n = SKYD.data.recs.length; let best = -1, bd = 24;
+      for (let i = 0; i < n; i++) { const sp = screenOf(i, P); if (!sp) continue; const d = Math.hypot(sp.x - x, sp.y - y); if (d < bd) { bd = d; best = i; } }
+      if (best < 0) return false;
+      identify(best); return true;
+    }
+    let labT = 0;
+    updates.push(dt => {   // after the motion above: labels, the picked object's marker
+      UI.root.hidden = false;
+      labT += dt; if (labT > 0.25) { labT = 0; chooseLabels(); }
+      placeLabels();
+      if (S.pick >= 0 && S.pts) { const P = S.pts.geometry.attributes.position.array, i = S.pick * 3; pickMark.position.set(P[i], P[i + 1], P[i + 2]); }
+    });
     drawStats(); skyLoad(() => { start(); drawStats(); });
     let statT = 0, drawT = 0;
     const v = new THREE.Vector3(), wp = new THREE.Vector3(), wc = new THREE.Vector3(), wcam = new THREE.Vector3(), LOW2 = (RE + 2500) ** 2;
@@ -2145,14 +2279,14 @@ function skySculpture(P) {
           t.sp.position.set(sky.position.x + r.x + out.x, sky.position.y + r.y + out.y + 0.08, sky.position.z + r.z + out.z);
         }
       } else for (const t of S.tags) t.sp.visible = false;
-      for (const ft of S.feat) { const hide = !!view.pairs; ft.dot.visible = !hide; ft.track.visible = !hide; if (hide) ft.tag.visible = false; }
+      for (const ft of S.feat) { const hide = !!(view.pairs || view.geoView); ft.dot.visible = !hide; ft.track.visible = !hide; if (hide) ft.tag.visible = false; }
       earth.rotation.y = window.satellite.gstime(new Date(S.sim));   // the grid turns with the Earth (sidereal time)
       statT += dt; drawT += dt;
-      if (statT > 10) { statT = 0; screen(); tracks(); drawStats(); drawT = 0; }
+      if (statT > 10) { statT = 0; screen(); tracks(); if (S.pick >= 0) trackOf(S.pick); drawStats(); drawT = 0; }
       else if (drawT > 1) { drawT = 0; drawStats(); }   // the clock
     });
     return { info: { title: 'The sky', text: `Every active satellite and four debris clouds from the public catalog, moved in your browser with SGP4 at 60× real time, to scale. The ISS, Tiangong, Hubble and the TerraSAR-X/TanDEM-X radar pair are labelled, each with one orbit ahead. The screen counts every pair against the pairs a 10 km spatial hash leaves to check. ${touchUI ? 'Tap' : 'Press E'} for the next view: low orbit up close, debris only, Starlink only, and the close pairs: only what has a neighbour within 10 km, glowing by kind, with the next 24 hours' closest passes on the screen. There, each ${touchUI ? 'tap' : 'E'} replays one of the six closest: the globe turns to it and zooms in, both paths are drawn, and a countdown runs to the moment of closest approach.` },
-      standOff: 6.8, pitch: 0.1,
+      standOff: 6.8, pitch: 0.1, pick,
       actVerb: () => VIEWS[S.view].pairs && S.focus < FOCUS_N() - 1 ? (S.focus < 0 ? 'Replay the closest pass' : 'Next close call') : 'Next view',
       act: () => {
         if (VIEWS[S.view].pairs && SKYD.data && S.focus < FOCUS_N() - 1) { focusOn(S.focus + 1); drawStats(); return; }
@@ -8078,7 +8212,7 @@ function clickAt(x, y) {
   if (mode !== 'walk' && mode !== 'auto') return;
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  if (world) { const h = passVee(ray.intersectObjects(world.hit, false), world.vee); if (h) { const st = h.object.userData.station; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv); else walkTo(st); } return; }
+  if (world) { const h = passVee(ray.intersectObjects(world.hit, false), world.vee); if (h) { const st = h.object.userData.station; if (st.pick && h.distance < 12 && st.pick(x, y)) return; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv); else walkTo(st); } return; }
   const here = paintings.filter(p => p.floor === player.floor || p.mascot), links = hallLinks.filter(l => l.floor === player.floor);
   const veeHit = vee && !vee.away && vee.scale > 0.5 ? [vee.hitM] : [];
   const acts = hallActs.filter(a => a.floor === player.floor && a.mesh && a.act && (a.id === 'veeworld' || a.tap));   // the loading plate in front of her desk; the Entropy Room's exhibits

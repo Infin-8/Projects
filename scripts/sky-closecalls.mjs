@@ -13,6 +13,9 @@ const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite
 const HOURS = 24, DT = 20, MISS = 5, VMIN = 0.5, CELL = 160, KEEP = 60;
 // craft whose every pass is kept, so "is the ISS near anything?" has an answer (the ISS, Tiangong, Hubble)
 const WATCH = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
+// the geostationary belt: neighbours there drift past at metres a second, so the speed filter would hide them; they get
+// their own list (within GEO_MISS km, any speed), docked (under 0.5 km) or sharing a slot
+const GEO_MISS = 10;
 
 const mod = { exports: {} };
 new Function('module', 'exports', await (await fetch(LIB)).text())(mod, mod.exports);
@@ -23,14 +26,14 @@ for (const [norad, name, launch, type, epoch, n, e, i, raan, argp, M, bstar, ndo
   try {
     recs.push(sat.json2satrec({ NORAD_CAT_ID: norad, EPOCH: new Date(epoch * 1000).toISOString().slice(0, -1), MEAN_MOTION: n, ECCENTRICITY: e, INCLINATION: i,
       RA_OF_ASC_NODE: raan, ARG_OF_PERICENTER: argp, MEAN_ANOMALY: M, BSTAR: bstar, MEAN_MOTION_DOT: ndot, MEAN_MOTION_DDOT: nddot }));
-    meta.push({ norad, name, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type });
+    meta.push({ norad, name, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type, geo: n > 0.9 && n < 1.1 && e < 0.05 });
   } catch (err) { /* an element set SGP4 can't start from */ }
 }
 const N = recs.length, P = new Float64Array(N * 3), V = new Float64Array(N * 3), ok = new Uint8Array(N);
 const start = Math.ceil(Date.now() / 60000) * 60000, steps = HOURS * 3600 / DT;
 const NB = [[0, 0, 0]];
 for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx > 0 || (dx === 0 && (dy > 0 || (dy === 0 && dz > 0)))) NB.push([dx, dy, dz]);
-const best = new Map();   // pair key → closest pass
+const best = new Map(), geoBest = new Map();   // pair key → closest pass
 let checked = 0;
 const t0 = performance.now();
 for (let s = 0; s <= steps; s++) {
@@ -53,7 +56,14 @@ for (let s = 0; s <= steps; s++) {
       const rx = P[j * 3] - P[i * 3], ry = P[j * 3 + 1] - P[i * 3 + 1], rz = P[j * 3 + 2] - P[i * 3 + 2];
       const vx = V[j * 3] - V[i * 3], vy = V[j * 3 + 1] - V[i * 3 + 1], vz = V[j * 3 + 2] - V[i * 3 + 2];
       const v2 = vx * vx + vy * vy + vz * vz, vrel = Math.sqrt(v2);
-      if (vrel < VMIN) continue;
+      if (vrel < VMIN) {   // moving together: only kept in the geostationary belt
+        if (!(meta[i].geo && meta[j].geo)) continue;
+        const t = v2 ? Math.max(-DT / 2, Math.min(DT / 2, -(rx * vx + ry * vy + rz * vz) / v2)) : 0, miss = Math.hypot(rx + vx * t, ry + vy * t, rz + vz * t);
+        if (miss > GEO_MISS) continue;
+        const a = Math.min(meta[i].norad, meta[j].norad), b = Math.max(meta[i].norad, meta[j].norad), key = a * 1e6 + b, prev = geoBest.get(key);
+        if (!prev || miss < prev.miss) geoBest.set(key, { miss, vrel, at: when.getTime() + t * 1000, i, j });
+        continue;
+      }
       const t = Math.max(-DT / 2, Math.min(DT / 2, -(rx * vx + ry * vy + rz * vz) / v2));
       const miss = Math.hypot(rx + vx * t, ry + vy * t, rz + vz * t);
       if (miss > MISS) continue;
@@ -71,6 +81,8 @@ const out = { v: 1, generated: new Date().toISOString(), catalog: d.fetched, fro
   objects: N, counts: { within5: events.length, within1: events.filter(e => e.miss <= 1).length },
   events: events.slice(0, KEEP).map(ev),
   debris: events.filter(e => 'FCIK'.includes(meta[e.i].type) || 'FCIK'.includes(meta[e.j].type)).slice(0, 20).map(ev),
+  geo: [...geoBest.values()].sort((p, q) => p.miss - q.miss).slice(0, 30).map(e => ({ ...ev(e), speed: +e.vrel.toFixed(4), kind: e.miss < 0.5 ? 'docked' : 'slot-sharing' })),
+  geoObjects: meta.filter(m => m.geo).length,
   watch: Object.fromEntries(Object.entries(WATCH).map(([id, label]) => [label, events.filter(e => meta[e.i].norad === +id || meta[e.j].norad === +id).slice(0, 20).map(ev)])) };
 writeFileSync(OUT, JSON.stringify(out));
 console.log(`${N} objects, ${steps + 1} steps, ${(checked / 1e6).toFixed(1)}M pair checks, ${(ms / 1000).toFixed(0)} s: ${out.counts.within5} close calls within ${MISS} km (${out.counts.within1} within 1 km)`);
