@@ -11,6 +11,8 @@ const arg = k => process.argv.includes(k) ? process.argv[process.argv.indexOf(k)
 const IN = arg('--in') || new URL('../assets/sky-snapshot.json', import.meta.url), OUT = arg('--out') || new URL('../assets/close-calls-snapshot.json', import.meta.url);
 const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js';
 const HOURS = 24, DT = 20, MISS = 5, VMIN = 0.5, CELL = 160, KEEP = 60;
+// craft whose every pass is kept, so "is the ISS near anything?" has an answer (the ISS, Tiangong, Hubble)
+const WATCH = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
 
 const mod = { exports: {} };
 new Function('module', 'exports', await (await fetch(LIB)).text())(mod, mod.exports);
@@ -68,7 +70,8 @@ const out = { v: 1, generated: new Date().toISOString(), catalog: d.fetched, fro
   method: `SGP4 every ${DT} s for ${HOURS} h; ${CELL} km spatial hash; straight-line closest approach within each step; relative speed at least ${VMIN} km/s; miss at most ${MISS} km`,
   objects: N, counts: { within5: events.length, within1: events.filter(e => e.miss <= 1).length },
   events: events.slice(0, KEEP).map(ev),
-  debris: events.filter(e => 'FCIK'.includes(meta[e.i].type) || 'FCIK'.includes(meta[e.j].type)).slice(0, 20).map(ev) };
+  debris: events.filter(e => 'FCIK'.includes(meta[e.i].type) || 'FCIK'.includes(meta[e.j].type)).slice(0, 20).map(ev),
+  watch: Object.fromEntries(Object.entries(WATCH).map(([id, label]) => [label, events.filter(e => meta[e.i].norad === +id || meta[e.j].norad === +id).slice(0, 20).map(ev)])) };
 writeFileSync(OUT, JSON.stringify(out));
 console.log(`${N} objects, ${steps + 1} steps, ${(checked / 1e6).toFixed(1)}M pair checks, ${(ms / 1000).toFixed(0)} s: ${out.counts.within5} close calls within ${MISS} km (${out.counts.within1} within 1 km)`);
 for (const e of out.events.slice(0, 8)) console.log(`  ${e.at.slice(11, 16)} UTC  ${e.miss.toFixed(2)} km  ${e.speed.toFixed(1)} km/s  ${e.a.name} · ${e.b.name}`);
