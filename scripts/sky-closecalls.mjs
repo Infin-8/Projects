@@ -81,7 +81,7 @@ const out = { v: 1, generated: new Date().toISOString(), catalog: d.fetched, fro
   objects: N, counts: { within5: events.length, within1: events.filter(e => e.miss <= 1).length },
   events: events.slice(0, KEEP).map(ev),
   debris: events.filter(e => 'FCIK'.includes(meta[e.i].type) || 'FCIK'.includes(meta[e.j].type)).slice(0, 20).map(ev),
-  geo: [...geoBest.values()].sort((p, q) => p.miss - q.miss).slice(0, 30).map(e => ({ ...ev(e), speed: +e.vrel.toFixed(4), kind: e.miss < 0.5 ? 'docked' : 'slot-sharing' })),
+  geo: [...geoBest.values()].sort((p, q) => p.miss - q.miss).slice(0, 30).map(e => ({ ...ev(e), speed: +e.vrel.toFixed(4), kind: e.miss < 0.5 ? 'docked' : 'neighbours' })),
   geoObjects: meta.filter(m => m.geo).length,
   watch: Object.fromEntries(Object.entries(WATCH).map(([id, label]) => [label, events.filter(e => meta[e.i].norad === +id || meta[e.j].norad === +id).slice(0, 20).map(ev)])) };
 writeFileSync(OUT, JSON.stringify(out));
