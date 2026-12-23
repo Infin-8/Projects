@@ -831,7 +831,7 @@ const WING_PROJECTS = [
       ['WHAT NO ONE CAN SEE', 'Too small to track: about a million pieces from 1 to 10 cm, and over 100 million smaller (ESA estimates). At orbital speed, a 1 cm fragment can disable a satellite.'],
       ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from the catalog, refreshed every 6 hours.']],
     stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
-    links: [['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
+    links: [['Today\'s close calls', 'https://quantumv.dev/sky'], ['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
     theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
     floor: 'l3', pos: [7.92, 3.1, 1.8], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
@@ -1892,18 +1892,58 @@ function skySculpture(P) {
 
     const S = { pts: null, k0: null, k1: null, k2: null, t0: 0, t1: 0, t2: 0, fill: 0, sim: Date.now(), stats: null, view: 0, feat: [], inPair: null, marks: [], tags: [] };
     const PAIR_COL = { docked: '#c9d2e3', mates: '#7dd3fc', other: '#ffc24a' };
+    // replaying a close call from the next 24 hours (close-pairs view, E or a tap): zoom in on it, both paths, a countdown
+    S.focus = -1; S.speed = SPEED; S.spin = 0; S.fq = null; S.fpos = null; S.F = null;
+    const focusGroup = new THREE.Group(); sky.add(focusGroup);
+    const FOCUS_N = () => SKYD.cc ? Math.min(6, SKYD.cc.events.length) : 0, HOME = new THREE.Vector3(GX, GY, 0), FZ = 8, FSPEED = 10;
+    function jumpTo(ms) {
+      const n = SKYD.data.recs.length; S.sim = ms; S.t0 = ms; S.t1 = ms + STEP * 1000; S.t2 = S.t1 + STEP * 1000;
+      keyframe(S.k0, 0, n, S.t0); keyframe(S.k1, 0, n, S.t1); S.fill = 0; screen();
+    }
+    function clearFocus() {
+      while (focusGroup.children.length) { const o = focusGroup.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map !== DOT) o.material.map.dispose(); o.material.dispose(); } }
+      if (S.F && S.F.tag) { g.remove(S.F.tag); S.F.tag.material.map.dispose(); S.F.tag.material.dispose(); }
+      S.F = null;
+    }
+    const DOT = dotTex();
+    function focusOn(k) {
+      const e = SKYD.cc.events[k], i = S.idx.get(e.a.norad), j = S.idx.get(e.b.norad);
+      clearFocus(); S.focus = k;
+      if (i === undefined || j === undefined) return;   // not in this catalog any more: the panel still shows it
+      const sat = window.satellite, tca = Date.parse(e.at), pv = (r, t) => { try { return sat.propagate(r, new Date(t)).position; } catch (err) { return null; } };
+      // each object's path from 10 minutes before to 10 minutes after, and the point of closest approach
+      [[i, '#7dd3fc'], [j, '#ffc24a']].forEach(([o, col]) => {
+        const pts = [];
+        for (let s = -600; s <= 600; s += 10) { const p = pv(SKYD.data.recs[o], tca + s * 1000); if (p) pts.push(toLocal(p.x, p.y, p.z, new THREE.Vector3())); }
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false }));
+        line.frustumCulled = false; focusGroup.add(line);
+      });
+      const pa = pv(SKYD.data.recs[i], tca), pb = pv(SKYD.data.recs[j], tca); if (!pa || !pb) return;
+      const ev = toLocal((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, (pa.z + pb.z) / 2, new THREE.Vector3());
+      const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.9 })); mark.scale.setScalar(0.03); mark.position.copy(ev); focusGroup.add(mark);
+      const tag = textSprite([[`${e.a.name} · ${e.b.name}`, '600 40px "IBM Plex Mono", monospace', '#f1e6cf'], [`${e.miss.toFixed(2)} km apart at ${e.speed.toFixed(1)} km/s · ${e.at.slice(11, 16)} UTC`, '32px "IBM Plex Mono", monospace', '#ffc24a']], 1400, 130, 2.6);
+      tag.material.depthTest = false; tag.renderOrder = 7; g.add(tag);
+      S.F = { i, j, e, tca, ev, tag };
+      // turn the globe so the encounter faces you, a little above, and zoom in on it
+      const dir = ev.clone().normalize(), toward = new THREE.Vector3(0, 0.45, 1).normalize();
+      S.fq = new THREE.Quaternion().setFromUnitVectors(dir, toward);
+      S.fpos = HOME.clone().sub(toward.clone().multiplyScalar(ev.length() * FZ));
+      S.speed = FSPEED; jumpTo(tca - 120000);
+    }
+    function unfocus() { clearFocus(); S.focus = -1; S.fq = null; S.speed = SPEED; if (SKYD.data) jumpTo(Date.now()); }
     const pairGroup = new THREE.Group(); sky.add(pairGroup);
     const fmtN = n => n.toLocaleString('en-US');
     const toLocal = (x, y, z, out) => out.set(x * K, z * K, -y * K);   // TEME km → the globe's frame (north up)
     function drawStats() {
       const x = sx, D = SKYD.data; x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1100);
       x.strokeStyle = 'rgba(125,211,252,0.5)'; x.lineWidth = 4; x.strokeRect(10, 10, 1004, 1080);
-      x.textAlign = 'left'; x.fillStyle = SKYB; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText('THE SKY, RIGHT NOW', 50, 72);
+      x.textAlign = 'left'; x.fillStyle = SKYB; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText(S.F ? 'A CLOSE CALL, REPLAYED' : 'THE SKY, RIGHT NOW', 50, 72);
       if (!D) { x.fillStyle = '#c9d2e3'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(SKYD.failed ? 'The catalog did not load.' : 'Loading the orbits…', 50, 150); st.needsUpdate = true; return; }
       const sim = new Date(S.sim);
-      x.fillStyle = '#8e99b0'; x.font = '26px "IBM Plex Mono", monospace'; x.fillText(`${sim.toISOString().slice(0, 16).replace('T', ' ')} UTC · 60× REAL TIME`, 50, 112);
-      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(`View: ${VIEWS[S.view].name}`, 50, 158);
-      x.fillStyle = SKYB; x.textAlign = 'right'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText(`${touchUI ? 'TAP' : 'E'} · NEXT VIEW`, 974, 156); x.textAlign = 'left';
+      x.fillStyle = '#8e99b0'; x.font = '26px "IBM Plex Mono", monospace'; const cd = S.F ? (S.F.tca - S.sim) / 1000 : null, mmss = s => `${String(Math.floor(Math.abs(s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
+      x.fillText(`${sim.toISOString().slice(0, 16).replace('T', ' ')} UTC · ${S.speed}× REAL TIME${cd !== null ? ` · ${cd >= 0 ? 'T−' + mmss(cd) : 'T+' + mmss(cd)}` : ''}`, 50, 112);
+      x.fillStyle = '#f1e6cf'; x.font = '30px "IBM Plex Sans", sans-serif'; x.fillText(S.focus >= 0 ? `Close call ${S.focus + 1} of ${FOCUS_N()}, replayed` : `View: ${VIEWS[S.view].name}`, 50, 158);
+      x.fillStyle = SKYB; x.textAlign = 'right'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText(`${touchUI ? 'TAP' : 'E'} · ${VIEWS[S.view].pairs && S.focus < FOCUS_N() - 1 ? (S.focus < 0 ? 'REPLAY A PASS' : 'NEXT PASS') : 'NEXT VIEW'}`, 974, 156); x.textAlign = 'left';
       if (VIEWS[S.view].pairs) {   // the key for the close-pairs view
         let kx = 50; x.font = '22px "IBM Plex Sans", sans-serif';
         for (const [k, label] of [['docked', 'docked to a station'], ['mates', 'launch-mates'], ['other', 'true close pairs']]) {
@@ -1955,7 +1995,7 @@ function skySculpture(P) {
           x.textAlign = 'right'; x.fillStyle = '#f1e6cf'; x.fillText(`${e.miss.toFixed(2)} km`, 800, y); x.fillStyle = '#8e99b0'; x.fillText(`${e.speed.toFixed(1)} km/s`, 974, y); x.textAlign = 'left'; y += 36;
         };
         x.fillStyle = '#8e99b0'; x.font = '600 20px "IBM Plex Mono", monospace'; x.fillText('UTC', 50, y); x.fillText('CLOSEST', 140, y); x.textAlign = 'right'; x.fillText('MISS', 800, y); x.fillText('SPEED', 974, y); x.textAlign = 'left'; y += 36;
-        for (const e of C.events.slice(0, 6)) row(e, '#f1e6cf');
+        C.events.slice(0, 6).forEach((e, k) => { if (k === S.focus) { x.fillStyle = 'rgba(255,194,74,0.16)'; x.fillRect(44, y - 26, 936, 34); } row(e, k === S.focus ? '#ffc24a' : '#f1e6cf'); });
         y += 10; x.fillStyle = '#8e99b0'; x.font = '600 20px "IBM Plex Mono", monospace'; x.fillText('CLOSEST WITH DEBRIS', 140, y); y += 36;
         for (const e of (C.debris || []).slice(0, 3)) row(e, '#ff9a6a');
         y += 6; x.fillStyle = '#6b7489'; x.font = '21px "IBM Plex Sans", sans-serif';
@@ -1991,7 +2031,7 @@ function skySculpture(P) {
     function start() {
       const D = SKYD.data; if (!D || S.pts) return;
       const n = D.recs.length;
-      S.k0 = new Float64Array(n * 3); S.k1 = new Float64Array(n * 3); S.k2 = new Float64Array(n * 3);
+      S.k0 = new Float64Array(n * 3); S.k1 = new Float64Array(n * 3); S.k2 = new Float64Array(n * 3); S.idx = new Map(D.meta.map((m, i) => [m.norad, i]));
       S.t0 = S.sim; S.t1 = S.sim + STEP * 1000; S.t2 = S.t1 + STEP * 1000;
       keyframe(S.k0, 0, n, S.t0); keyframe(S.k1, 0, n, S.t1); S.fill = 0;
       const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -2053,15 +2093,19 @@ function skySculpture(P) {
     const v = new THREE.Vector3(), wp = new THREE.Vector3(), wc = new THREE.Vector3(), wcam = new THREE.Vector3(), LOW2 = (RE + 2500) ** 2;
     updates.push(dt => {
       // the turn and the zoom
-      if (!reduceMotion) sky.rotation.y += dt * Math.PI * 2 / 150;
-      const want = VIEWS[S.view].scale, cur = sky.scale.x, next = cur + (want - cur) * Math.min(1, dt * 3);
+      if (!reduceMotion && !S.fq) S.spin += dt * Math.PI * 2 / 150;
+      const ease = Math.min(1, dt * 2);
+      sky.quaternion.slerp(S.fq || new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S.spin, 0)), S.fq ? ease : Math.min(1, dt * 4));
+      sky.position.lerp(S.fq ? S.fpos : HOME, ease);
+      const want = S.fq ? FZ : VIEWS[S.view].scale, cur = sky.scale.x, next = cur + (want - cur) * Math.min(1, dt * 3);
       sky.scale.setScalar(next); geo.visible = S.view === 0 && next < 1.05;
-      if (S.pts) S.pts.material.size = 0.022 * Math.sqrt(next);
+      if (S.pts) S.pts.material.size = 0.022 * Math.min(2.2, Math.sqrt(next));
       if (!S.pts) return;
       const n = SKYD.data.recs.length, view = VIEWS[S.view], meta = SKYD.data.meta;
       // the next keyframe, a slice a frame
       if (S.fill < n) { const to = Math.min(n, S.fill + CHUNK); keyframe(S.k2, S.fill, to, S.t2); S.fill = to; }
-      S.sim += dt * 1000 * SPEED;
+      S.sim += dt * 1000 * S.speed;
+      if (S.F && S.sim > S.F.tca + 60000 && S.fill >= n) jumpTo(S.F.tca - 120000);   // replay the pass
       if (S.sim >= S.t1) {
         if (S.fill < n) S.sim = S.t1;   // the next keyframe isn't ready: wait on this one
         else { const k = S.k0; S.k0 = S.k1; S.k1 = S.k2; S.k2 = k; S.t0 = S.t1; S.t1 = S.t2; S.t2 = S.t1 + STEP * 1000; S.fill = 0; }
@@ -2070,7 +2114,7 @@ function skySculpture(P) {
       for (let i = 0, j = 0; i < n * 3; i += 3, j++) {
         const x = S.k0[i] + (S.k1[i] - S.k0[i]) * f, y = S.k0[i + 1] + (S.k1[i + 1] - S.k0[i + 1]) * f, z = S.k0[i + 2] + (S.k1[i + 2] - S.k0[i + 2]) * f;
         // hidden: parked at the Earth's centre, inside the globe
-        if (!isFinite(x) || !view.keep(meta[j]) || (view.low && x * x + y * y + z * z > LOW2) || (view.pairs && !(S.inPair && S.inPair[j]))) { pos[i] = pos[i + 1] = pos[i + 2] = 0; continue; }
+        if (!isFinite(x) || !view.keep(meta[j]) || (view.low && x * x + y * y + z * z > LOW2) || (view.pairs && !(S.inPair && S.inPair[j]) && !(S.F && (j === S.F.i || j === S.F.j)))) { pos[i] = pos[i + 1] = pos[i + 2] = 0; continue; }
         pos[i] = x * K; pos[i + 1] = z * K; pos[i + 2] = -y * K;
       }
       S.pts.geometry.attributes.position.needsUpdate = true;
@@ -2087,8 +2131,9 @@ function skySculpture(P) {
         const out = v.clone().normalize().multiplyScalar(0.13);
         ft.tag.position.set(sky.position.x + v.x + out.x, sky.position.y + v.y + out.y + 0.05, sky.position.z + v.z + out.z);
       }
-      pairGroup.visible = !!view.pairs;
-      if (view.pairs) {
+      pairGroup.visible = !!view.pairs && !S.F;
+      if (S.F) { v.copy(S.F.ev).applyQuaternion(sky.quaternion).multiplyScalar(sky.scale.x).add(sky.position); S.F.tag.position.set(v.x, v.y + 0.42, v.z); }
+      if (view.pairs && !S.F) {
         for (const sp of S.marks) if (sp.visible) { const i = sp.userData.i * 3; sp.position.set(pos[i], pos[i + 1], pos[i + 2]); }
         for (const t of S.tags) {   // out from the Earth, like the craft labels; hidden behind it
           const i = t.i * 3; v.set(pos[i], pos[i + 1], pos[i + 2]); wp.copy(v).applyEuler(sky.rotation).multiplyScalar(sky.scale.x).add(sky.position);
@@ -2106,8 +2151,14 @@ function skySculpture(P) {
       if (statT > 10) { statT = 0; screen(); tracks(); drawStats(); drawT = 0; }
       else if (drawT > 1) { drawT = 0; drawStats(); }   // the clock
     });
-    return { info: { title: 'The sky', text: `Every active satellite and four debris clouds from the public catalog, moved in your browser with SGP4 at 60× real time, to scale. The ISS, Tiangong, Hubble and the TerraSAR-X/TanDEM-X radar pair are labelled, each with one orbit ahead. The screen counts every pair against the pairs a 10 km spatial hash leaves to check. ${touchUI ? 'Tap' : 'Press E'} for the next view: low orbit up close, debris only, Starlink only, and the close pairs: only what has a neighbour within 10 km, glowing by kind (docked to a station, launch-mates, true close pairs, with the closest three named).` },
-      standOff: 6.8, pitch: 0.1, actVerb: () => 'Next view', act: () => { S.view = (S.view + 1) % VIEWS.length; drawStats(); } };
+    return { info: { title: 'The sky', text: `Every active satellite and four debris clouds from the public catalog, moved in your browser with SGP4 at 60× real time, to scale. The ISS, Tiangong, Hubble and the TerraSAR-X/TanDEM-X radar pair are labelled, each with one orbit ahead. The screen counts every pair against the pairs a 10 km spatial hash leaves to check. ${touchUI ? 'Tap' : 'Press E'} for the next view: low orbit up close, debris only, Starlink only, and the close pairs: only what has a neighbour within 10 km, glowing by kind, with the next 24 hours' closest passes on the screen. There, each ${touchUI ? 'tap' : 'E'} replays one of the six closest: the globe turns to it and zooms in, both paths are drawn, and a countdown runs to the moment of closest approach.` },
+      standOff: 6.8, pitch: 0.1,
+      actVerb: () => VIEWS[S.view].pairs && S.focus < FOCUS_N() - 1 ? (S.focus < 0 ? 'Replay the closest pass' : 'Next close call') : 'Next view',
+      act: () => {
+        if (VIEWS[S.view].pairs && SKYD.data && S.focus < FOCUS_N() - 1) { focusOn(S.focus + 1); drawStats(); return; }
+        if (S.focus >= 0) unfocus();
+        S.view = (S.view + 1) % VIEWS.length; drawStats();
+      } };
   };
 }
 // A Crowded Sky's portrait: the Earth with its crowded low orbit, a few navigation satellites and the geostationary ring
