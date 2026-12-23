@@ -1850,6 +1850,7 @@ function skyLoad(done) {
       } catch (err) { /* an element set SGP4 can't start from: left out */ }
     }
     SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; done && done();
+    json('/close-calls.json').catch(() => json('assets/close-calls-snapshot.json')).then(c => { SKYD.cc = c; done && done(); }).catch(() => {});
   }).catch(() => { SKYD.loading = false; SKYD.failed = true; done && done(); });
 }
 function skySculpture(P) {
@@ -1909,6 +1910,7 @@ function skySculpture(P) {
           x.fillStyle = PAIR_COL[k]; x.beginPath(); x.arc(kx + 8, 190, 8, 0, Math.PI * 2); x.fill(); x.fillStyle = '#c9d2e3'; x.fillText(label, kx + 24, 198); kx += x.measureText(label).width + 60;
         }
       }
+      if (VIEWS[S.view].pairs) { drawCalls(x); st.needsUpdate = true; return; }
       const cnt = {}; for (const m of D.meta) cnt[m.type] = (cnt[m.type] || 0) + 1;
       const rows = [['Starlink', cnt.S || 0, 'S'], ['Other active satellites', cnt.P || 0, 'P'], ['Fengyun-1C debris (2007 test)', cnt.F || 0, 'F'], ['Cosmos 2251 debris (2009 crash)', cnt.C || 0, 'C'], ['Iridium 33 debris (2009 crash)', cnt.I || 0, 'I'], ['Cosmos 1408 debris (2021 test)', cnt.K || 0, 'K']];
       let y = 244;
@@ -1936,6 +1938,36 @@ function skySculpture(P) {
       x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${D.asOf.toISOString().slice(0, 10)}.`, 50, 1030);
       x.fillText('Screening, not a forecast: public orbits are good to about a kilometre.', 50, 1062);
       st.needsUpdate = true;
+    }
+    // the close-pairs view's panel: the next 24 hours' closest passes (scripts/sky-closecalls.mjs, every 6 hours), then what's within 10 km now
+    function drawCalls(x) {
+      const C = SKYD.cc, short = s => s.length > 18 ? s.slice(0, 17) + '…' : s;
+      let y = 250;
+      x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('NEXT 24 HOURS · PASSES WITHIN 5 KM', 50, y); y += 52;
+      if (!C) { x.fillStyle = '#c9d2e3'; x.font = '28px "IBM Plex Sans", sans-serif'; x.fillText('Loading the screened passes…', 50, y); y += 60; }
+      else {
+        x.fillStyle = '#f1e6cf'; x.font = '46px "Young Serif", Georgia, serif'; x.fillText(fmtN(C.counts.within5), 50, y);
+        const w5 = x.measureText(fmtN(C.counts.within5)).width; x.fillStyle = PAIR_COL.other; x.fillText(fmtN(C.counts.within1), 50 + w5 + 300, y);
+        x.fillStyle = '#8e99b0'; x.font = '22px "IBM Plex Sans", sans-serif'; y += 30; x.fillText('within 5 km', 50, y); x.fillText('within 1 km', 50 + w5 + 300, y); y += 50;
+        const row = (e, col) => {
+          x.font = '22px "IBM Plex Mono", monospace'; x.fillStyle = '#8e99b0'; x.fillText(e.at.slice(11, 16), 50, y);
+          x.fillStyle = col; x.fillText(`${short(e.a.name)} · ${short(e.b.name)}`, 140, y);
+          x.textAlign = 'right'; x.fillStyle = '#f1e6cf'; x.fillText(`${e.miss.toFixed(2)} km`, 800, y); x.fillStyle = '#8e99b0'; x.fillText(`${e.speed.toFixed(1)} km/s`, 974, y); x.textAlign = 'left'; y += 36;
+        };
+        x.fillStyle = '#8e99b0'; x.font = '600 20px "IBM Plex Mono", monospace'; x.fillText('UTC', 50, y); x.fillText('CLOSEST', 140, y); x.textAlign = 'right'; x.fillText('MISS', 800, y); x.fillText('SPEED', 974, y); x.textAlign = 'left'; y += 36;
+        for (const e of C.events.slice(0, 6)) row(e, '#f1e6cf');
+        y += 10; x.fillStyle = '#8e99b0'; x.font = '600 20px "IBM Plex Mono", monospace'; x.fillText('CLOSEST WITH DEBRIS', 140, y); y += 36;
+        for (const e of (C.debris || []).slice(0, 3)) row(e, '#ff9a6a');
+        y += 6; x.fillStyle = '#6b7489'; x.font = '21px "IBM Plex Sans", sans-serif';
+        x.fillText(`Screened ${C.from.slice(0, 16).replace('T', ' ')} UTC. Public orbits are good to about a kilometre,`, 50, y); y += 28;
+        x.fillText('so a pass under 1 km is a flag for operators to check with better data, not a forecast.', 50, y); y += 46;
+      }
+      if (S.stats) {
+        const T = S.stats; x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('WITHIN 10 KM NOW', 50, y); y += 40;
+        x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText(`${fmtN(T.close)} pairs: ${T.docked} docked, ${T.mates} launch-mates, ${T.others.length} true close pairs`, 50, y);
+      }
+      x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Sans", sans-serif';
+      x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${SKYD.data.asOf.toISOString().slice(0, 10)}.`, 50, 1062);
     }
     function keyframe(arr, from, to, when) {
       const sat = window.satellite, R = SKYD.data.recs, dt = new Date(when);
