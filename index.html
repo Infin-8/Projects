@@ -1834,7 +1834,8 @@ function shorArtCanvas(size = 1024) {
 const SKYD = { data: null, loading: false, url: '/sky.json', fallback: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
 const SKY_PTR = { x: 0, y: 0, t: 0 };
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { SKY_PTR.x = e.clientX; SKY_PTR.y = e.clientY; SKY_PTR.t = performance.now(); } }, { passive: true });
-let SKY_UI = null;
+let SKY_UI = null, SKY_API = null, SKY_FIND = null;   // SKY_API: the open sky world's locate(); SKY_FIND: a craft to find once it has loaded ({ name, say })
+try { const f = new URLSearchParams(location.search).get('find'); if (f) SKY_FIND = { name: f.slice(0, 40), say: true }; } catch (e) {}
 function skyUI() {
   if (SKY_UI) { SKY_UI.card.hidden = true; SKY_UI.labs.innerHTML = ''; return SKY_UI; }
   const st = document.createElement('style');
@@ -2135,6 +2136,7 @@ function skySculpture(P) {
        labels and the card are HTML over the 3D view (crisp, and cheap enough for dozens). */
     const UI = skyUI(), LABELS = [], pv3 = new THREE.Vector3(), cam = new THREE.Vector3();
     for (let k = 0; k < 90; k++) { const d = document.createElement('div'); d.className = 'sky-lab'; d.hidden = true; UI.labs.appendChild(d); LABELS.push({ d, i: -1 }); }
+    const FAMOUS = { 25544: 'the International Space Station, crewed', 48274: "Tiangong, China's crewed space station (core module Tianhe)", 20580: 'the Hubble Space Telescope', 31698: 'radar satellite, flies with TanDEM-X', 36605: 'radar satellite, flies with TerraSAR-X' };
     const KIND = { S: 'Starlink satellite', P: 'satellite', F: 'Fengyun-1C debris (2007 anti-satellite test)', C: 'Cosmos 2251 debris (2009 collision)', I: 'Iridium 33 debris (2009 collision)', K: 'Cosmos 1408 debris (2021 anti-satellite test)' };
     const pickMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.95 })); pickMark.scale.setScalar(0.06); pickMark.visible = false; sky.add(pickMark);
     const pickTrack = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 181 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
@@ -2192,12 +2194,12 @@ function skySculpture(P) {
       const other = cp && (cp.a.norad === m.norad ? cp.b : cp.a);
       const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       UI.card.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><b>${esc2(m.name)}</b>
-        <span class="k">${esc2(m.geo ? 'geostationary ' + KIND[m.type] : KIND[m.type] || 'object')}</span>
+        <span class="k">${esc2(FAMOUS[m.norad] || (m.geo ? 'geostationary ' + KIND[m.type] : KIND[m.type] || 'object'))}</span>
         <dl><dt>Height</dt><dd>${alt !== null ? fmtN(Math.round(alt)) + ' km' : '–'}</dd><dt>Speed</dt><dd>${spd !== null ? spd.toFixed(2) + ' km/s' : '–'}</dd>
         <dt>One orbit</dt><dd>${per > 1300 ? (per / 60).toFixed(1) + ' hours' : per.toFixed(0) + ' min'} · ${m.incl.toFixed(1)}° inclination</dd>
         <dt>Launched</dt><dd>${esc2(yr)} · ${esc2(m.launch)} · catalog no. ${m.norad}</dd>
         <dt>Next 24 h</dt><dd>${cp ? `closest pass ${cp.miss.toFixed(2)} km from ${esc2(other.name)} at ${cp.at.slice(11, 16)} UTC` : 'not among the closest passes screened'}</dd></dl>`;
-      UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; pickMark.visible = pickTrack.visible = false; };
+      UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; S.follow = -1; pickMark.visible = pickTrack.visible = false; };
       S.pick = i; pickTrack.visible = true; pickMark.visible = true; trackOf(i);
     }
     function trackOf(i) {
@@ -2215,6 +2217,33 @@ function skySculpture(P) {
       if (best < 0) return false;
       identify(best); return true;
     }
+    // finding a craft by name (Vee's [[locate:...]], or ?find= in the address): the best match, the view it shows in, the globe turned to
+    // follow it, its card; returns what she says: name, height, speed and the point on Earth below it
+    const ALIAS = { ISS: 25544, INTERNATIONALSPACESTATION: 25544, SPACESTATION: 25544, ZARYA: 25544, HUBBLE: 20580, HUBBLESPACETELESCOPE: 20580, HST: 20580, TIANGONG: 48274, CHINESESPACESTATION: 48274, CSS: 48274, TIANHE: 48274 };
+    const norm = s => String(s).toUpperCase().replace(/DEBRIS/g, 'DEB').replace(/[^A-Z0-9]/g, '');
+    S.follow = -1;
+    function locate(name) {
+      const D = SKYD.data; if (!D) return null;
+      const q = norm(name); if (!q) return null;
+      let i = ALIAS[q] !== undefined ? S.idx.get(ALIAS[q]) : undefined, count = 1;
+      if (i === undefined) {
+        const rank = m => ('FCIK'.includes(m.type) ? 1 : 0);
+        for (const test of [n => n === q, n => n.startsWith(q), n => n.includes(q)]) {
+          const hits = []; D.meta.forEach((m, k) => { if (test(norm(m.name))) hits.push(k); });
+          if (hits.length) { hits.sort((a, b) => rank(D.meta[a]) - rank(D.meta[b]) || D.meta[a].norad - D.meta[b].norad); i = hits[0]; count = hits.length; break; }
+        }
+      }
+      if (i === undefined) return { found: false, name };
+      const m = D.meta[i], sat = window.satellite;
+      let alt = 0, spd = 0, lat = 0, lon = 0;
+      try { const t = new Date(S.sim), pv = sat.propagate(D.recs[i], t), gd = sat.eciToGeodetic(pv.position, sat.gstime(t));
+        alt = gd.height; spd = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z); lat = sat.degreesLat(gd.latitude); lon = sat.degreesLong(gd.longitude); } catch (e) {}
+      if (S.focus >= 0) unfocus();
+      S.view = m.geo ? VIEWS.findIndex(v => v.geoView) : alt < 2500 ? 1 : 0;   // where it shows: the belt, low orbit up close, or the whole sky
+      identify(i); S.follow = i; drawStats();
+      return { found: true, name: m.name, alt, spd, lat, lon, count, kind: m.geo ? 'geostationary ' + (KIND[m.type] || 'object') : KIND[m.type] || 'object' };
+    }
+    SKY_API = { locate };
     let labT = 0;
     updates.push(dt => {   // after the motion above: labels, the picked object's marker
       UI.root.hidden = false;
@@ -2222,12 +2251,15 @@ function skySculpture(P) {
       placeLabels();
       if (S.pick >= 0 && S.pts) { const P = S.pts.geometry.attributes.position.array, i = S.pick * 3; pickMark.position.set(P[i], P[i + 1], P[i + 2]); }
     });
-    drawStats(); skyLoad(() => { start(); drawStats(); });
+    drawStats(); skyLoad(() => { start(); drawStats(); if (SKY_FIND && S.pts) { const f = SKY_FIND; SKY_FIND = null; setTimeout(() => skyFound(f, locate(f.name)), 300); } });
     let statT = 0, drawT = 0;
     const v = new THREE.Vector3(), wp = new THREE.Vector3(), wc = new THREE.Vector3(), wcam = new THREE.Vector3(), LOW2 = (RE + 2500) ** 2;
     updates.push(dt => {
       // the turn and the zoom
-      if (!reduceMotion && !S.fq) S.spin += dt * Math.PI * 2 / 150;
+      if (S.follow >= 0 && S.pts && !S.fq) {   // following a craft Vee found: turn so it faces you
+        const P = S.pts.geometry.attributes.position.array, i = S.follow * 3, want = Math.atan2(-P[i], P[i + 2]);
+        if (P[i] || P[i + 2]) { let d = want - S.spin; d = Math.atan2(Math.sin(d), Math.cos(d)); S.spin += d * Math.min(1, dt * 1.5); }
+      } else if (!reduceMotion && !S.fq) S.spin += dt * Math.PI * 2 / 150;
       const ease = Math.min(1, dt * 2);
       sky.quaternion.slerp(S.fq || new THREE.Quaternion().setFromEuler(new THREE.Euler(0, S.spin, 0)), S.fq ? ease : Math.min(1, dt * 4));
       sky.position.lerp(S.fq ? S.fpos : HOME, ease);
@@ -2291,7 +2323,7 @@ function skySculpture(P) {
       act: () => {
         if (VIEWS[S.view].pairs && SKYD.data && S.focus < FOCUS_N() - 1) { focusOn(S.focus + 1); drawStats(); return; }
         if (S.focus >= 0) unfocus();
-        S.view = (S.view + 1) % VIEWS.length; drawStats();
+        S.follow = -1; S.view = (S.view + 1) % VIEWS.length; drawStats();
       } };
   };
 }
@@ -10117,6 +10149,26 @@ function veeDestination(id) {
   }
   return null;
 }
+// Vee found a craft ([[locate:...]]): open A Crowded Sky if needed, find it there, and say where it is right now
+function veeLocate(name) {
+  if (world && world.pt.p.id === 'sky' && SKY_API) { skyFound({ name, say: true }, SKY_API.locate(name)); return; }
+  SKY_FIND = { name, say: true };
+  const pt = paintings.find(p => p.p.id === 'sky'); if (!pt) return;
+  closeAsk(true);
+  if (world) { exitWorld(); setTimeout(() => openWorld(pt), 500); } else setTimeout(() => openWorld(pt), 900);
+}
+// after a find: up to the globe if you're far from it, and Vee says what the globe computed (never the model's own numbers)
+function skyFound(f, r) {
+  if (!world || !r) return;
+  const st = world.stations.find(x => x.id === 'core');
+  if (st && camera.position.distanceTo(st.center) > 8) walkTo(st);
+  const g = askGuide(); if (!g || !f.say) return;
+  const deg = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
+  if (!r.found) { g.say(`I couldn't find ${r.name} in this catalog.`, "It may be too small to track, not published, or not in Earth orbit.", null, null); setVeeMood(g, 'apologetic', 6); return; }
+  g.say(`${r.name}: ${Math.round(r.alt).toLocaleString('en-US')} km up, at ${r.spd.toFixed(2)} km/s.`,
+    `Over ${deg(r.lat, 'N', 'S')}, ${deg(r.lon, 'E', 'W')} right now${r.count > 1 ? ` · one of ${r.count.toLocaleString('en-US')} matches` : ''}. Its card is open.`, null, null);
+  setVeeMood(g, 'excited', 8);
+}
 function veeTakeTo(id) {
   const dest = veeDestination(id); if (!dest) return;
   if (dest.run) { closeAsk(true); if (world) { exitWorld(); setTimeout(dest.run, 500); } else setTimeout(dest.run, 900); return; }
@@ -10266,7 +10318,7 @@ async function askSend(q) {
       question: q, history: askState.history.slice(-6), floor: askWhere(), looking: askLooking(),
       seen: seenIds.map(id => WORLD_NAMES[id]), unseen: unseenWorlds().map(id => WORLD_NAMES[id]), live: askLiveData() }) });
     const j = await r.json().catch(() => ({}));
-    answer = j.answer || "I can't reach my voice right now. Try again in a moment?"; go = j.go || null; mood = j.mood || 'neutral'; point = j.point || null; handoff = r.ok && !!j.handoff; logId = r.ok && j.id || null;
+    answer = j.answer || "I can't reach my voice right now. Try again in a moment?"; go = j.go || null; askState.locate = r.ok && j.locate ? String(j.locate).slice(0, 40) : null; mood = j.mood || 'neutral'; point = j.point || null; handoff = r.ok && !!j.handoff; logId = r.ok && j.id || null;
     if (r.ok) askState.history.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
   } catch (e) { answer = "I can't reach my voice right now. Try again in a moment?"; }
   askLive.textContent = 'Vee: ' + answer;
@@ -10281,6 +10333,7 @@ async function askSend(q) {
   askChips.querySelectorAll('button').forEach(b => { b.disabled = false; });
   if (logId) { askRate.dataset.id = logId; askRate.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); askRate.querySelector('em').textContent = ''; askRate.hidden = false; }
   if (handoff) { askLead.hidden = false; askLead.dataset.q = q; askLead.querySelector('button').disabled = false; }   // pricing, a demo, a pilot…: offer to pass it to Nathaniel
+  if (askState.locate) { const n = askState.locate; askState.locate = null; setTimeout(() => veeLocate(n), 1200); return; }   // she's finding a craft on the sky globe
   if (go) { veeTakeTo(go); return; }   // she's taking you there
   if (!touchUI) askInput.focus();
 }
