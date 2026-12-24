@@ -832,7 +832,7 @@ const WING_PROJECTS = [
       ['WHAT NO ONE CAN SEE', 'Too small to track: about a million pieces from 1 to 10 cm, and over 100 million smaller (ESA estimates). At orbital speed, a 1 cm fragment can disable a satellite.'],
       ['WHAT THIS ISN\'T', 'A collision forecast. Public orbits are good to about a kilometre; real warnings use better data and each orbit\'s uncertainty. Positions are computed in your browser from the catalog, refreshed every 6 hours.']],
     stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
-    links: [['Today\'s close calls', 'https://quantumv.dev/sky'], ['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
+    links: [['Today\'s close calls', 'https://quantumv.dev/sky'], ['CelesTrak', 'https://celestrak.org/'], ['Natural Earth (the map)', 'https://www.naturalearthdata.com/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
     theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
     floor: 'l3', pos: [7.92, 3.1, 3.6], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift and clear of the floor guide (which ends at z 0.3)
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
@@ -1857,7 +1857,11 @@ const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y,
 for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx > 0 || (dx === 0 && (dy > 0 || (dy === 0 && dz > 0)))) SKY_NB.push([dx, dy, dz]);
 const SKY_COL = { P: [0.92, 0.96, 1.0], S: [0.37, 0.85, 1.0], F: [1.0, 0.45, 0.3], C: [1.0, 0.62, 0.25], I: [1.0, 0.8, 0.3], K: [1.0, 0.35, 0.55] };
 function skyLoad(done) {
-  if (SKYD.data || SKYD.loading) return;
+  // the open world's callback: the catalog, then the close calls and the map as each arrives. Already loaded (a second visit): at once.
+  SKYD.notify = done;
+  const call = () => { if (SKYD.notify) SKYD.notify(); };
+  if (SKYD.data) { setTimeout(call, 0); return; }
+  if (SKYD.loading) return;
   SKYD.loading = true;
   const lib = window.satellite ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SKYD.lib; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   const json = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status));
@@ -1871,9 +1875,10 @@ function skyLoad(done) {
         recs.push(rec); meta.push({ norad, name, launch, type: type === 'P' && /^STARLINK/.test(name) ? 'S' : type, incl: i, geo: n > 0.9 && n < 1.1 && e < 0.05 });
       } catch (err) { /* an element set SGP4 can't start from: left out */ }
     }
-    SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; done && done();
-    json('/close-calls.json').catch(() => json('assets/close-calls-snapshot.json')).then(c => { SKYD.cc = c; done && done(); }).catch(() => {});
-  }).catch(() => { SKYD.loading = false; SKYD.failed = true; done && done(); });
+    SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; call();
+    json('/close-calls.json').catch(() => json('assets/close-calls-snapshot.json')).then(c => { SKYD.cc = c; call(); }).catch(() => {});
+    json('assets/world-110m.json').then(w => { SKYD.world = w; call(); }).catch(() => {});   // Natural Earth's countries, for the land and 'below it now'
+  }).catch(() => { SKYD.loading = false; SKYD.failed = true; call(); });
 }
 function skySculpture(P) {
   return (g, updates) => {
@@ -1896,12 +1901,36 @@ function skySculpture(P) {
     const sky = new THREE.Group(); sky.position.set(GX, GY, 0); g.add(sky);
     // the Earth: a dark globe with a latitude and longitude grid (no invented coastlines), turning with sidereal time
     const earth = new THREE.Group(); sky.add(earth);
-    const ec = mk(1024, 512), ex = ec.getContext('2d');
-    ex.fillStyle = '#0a1a33'; ex.fillRect(0, 0, 1024, 512); ex.strokeStyle = 'rgba(125,211,252,0.28)'; ex.lineWidth = 2;
-    for (let i = 1; i < 12; i++) { ex.beginPath(); ex.moveTo(0, i * 512 / 12); ex.lineTo(1024, i * 512 / 12); ex.stroke(); }
-    for (let i = 0; i < 24; i++) { ex.beginPath(); ex.moveTo(i * 1024 / 24, 0); ex.lineTo(i * 1024 / 24, 512); ex.stroke(); }
-    ex.strokeStyle = 'rgba(125,211,252,0.55)'; ex.lineWidth = 3; ex.beginPath(); ex.moveTo(0, 256); ex.lineTo(1024, 256); ex.stroke();
-    earth.add(new THREE.Mesh(new THREE.SphereGeometry(ER, 64, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec) })));
+    // The Earth's texture is equirectangular (longitude −180 at the left edge, north at the top), which is how three.js wraps a sphere;
+    // with the globe turned by sidereal time (below), land lands under the right satellites. Natural Earth's coastlines and borders
+    // are painted in once the map loads; until then, a grid.
+    const ec = mk(2048, 1024), ex = ec.getContext('2d'), earthTex = new THREE.CanvasTexture(ec); earthTex.anisotropy = 8;
+    function paintEarth() {
+      const W = 2048, H = 1024, X = lon => (lon + 180) / 360 * W, Y = lat => (90 - lat) / 180 * H;
+      ex.fillStyle = '#071426'; ex.fillRect(0, 0, W, H);
+      ex.strokeStyle = 'rgba(125,211,252,0.16)'; ex.lineWidth = 2;
+      for (let lat = -75; lat <= 75; lat += 15) { ex.beginPath(); ex.moveTo(0, Y(lat)); ex.lineTo(W, Y(lat)); ex.stroke(); }
+      for (let lon = -180; lon < 180; lon += 15) { ex.beginPath(); ex.moveTo(X(lon), 0); ex.lineTo(X(lon), H); ex.stroke(); }
+      const map = SKYD.world;
+      if (map) {
+        const trace = ring => { for (let k = 0; k < ring.length; k += 2) { const x = X(ring[k]), y = Y(ring[k + 1]); k ? ex.lineTo(x, y) : ex.moveTo(x, y); } ex.closePath(); };
+        ex.fillStyle = '#1b3c63'; ex.beginPath(); for (const [, polys] of map.countries) for (const p of polys) for (const ring of p) trace(ring); ex.fill('evenodd');
+        ex.strokeStyle = 'rgba(160,215,255,0.28)'; ex.lineWidth = 1.2; for (const [, polys] of map.countries) for (const p of polys) { ex.beginPath(); trace(p[0]); ex.stroke(); }   // borders and coasts
+      }
+      ex.strokeStyle = 'rgba(125,211,252,0.55)'; ex.lineWidth = 3; ex.beginPath(); ex.moveTo(0, Y(0)); ex.lineTo(W, Y(0)); ex.stroke();   // the equator, where the geostationary belt sits
+      earthTex.needsUpdate = true;
+    }
+    paintEarth();
+    // the country below a point (Natural Earth's polygons, even-odd ray casting), or null for open ocean
+    function countryAt(lat, lon) {
+      const map = SKYD.world; if (!map) return undefined;
+      const inRing = r => { let c = false; for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2) { const xa = r[a], ya = r[a + 1], xb = r[b], yb = r[b + 1]; if ((ya > lat) !== (yb > lat) && lon < (xb - xa) * (lat - ya) / (yb - ya) + xa) c = !c; } return c; };
+      for (const [name, polys] of map.countries) for (const p of polys) if (inRing(p[0]) && !p.slice(1).some(inRing)) return name;
+      return null;
+    }
+    const deg = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
+    const placeAt = (lat, lon) => { const c = countryAt(lat, lon); return c === undefined ? '' : c || 'open ocean'; };
+    earth.add(new THREE.Mesh(new THREE.SphereGeometry(ER, 96, 48), new THREE.MeshBasicMaterial({ map: earthTex })));
     earth.add(new THREE.Mesh(new THREE.SphereGeometry(ER * 1.04, 48, 24), new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.12, depthWrite: false })));
     // the geostationary ring, faint, for scale (42,164 km from the Earth's centre); only in the whole-sky view
     const geo = new THREE.Mesh(new THREE.RingGeometry(42164 * K - 0.004, 42164 * K + 0.004, 256), new THREE.MeshBasicMaterial({ color: SKYB, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
@@ -2189,7 +2218,13 @@ function skySculpture(P) {
     }
     function identify(i) {
       const D = SKYD.data, m = D.meta[i], sat = window.satellite, rec = D.recs[i];
-      let alt = null, spd = null; try { const pv = sat.propagate(rec, new Date(S.sim)); alt = Math.hypot(pv.position.x, pv.position.y, pv.position.z) - RE; spd = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z); } catch (e) {}
+      let alt = null, spd = null, below = '';
+      try {
+        const t = new Date(S.sim), pv = sat.propagate(rec, t), gd = sat.eciToGeodetic(pv.position, sat.gstime(t));
+        alt = gd.height; spd = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z);
+        const lat = sat.degreesLat(gd.latitude), lon = sat.degreesLong(gd.longitude), where = placeAt(lat, lon);
+        below = m.geo ? `parked over ${deg(lon, 'E', 'W')}${where ? ', above ' + where : ''}` : `${where || '…'} · ${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`;
+      } catch (e) {}
       const per = 2 * Math.PI / rec.no, yr = (m.launch || '').slice(0, 4), cp = closestPass(m.norad);
       const other = cp && (cp.a.norad === m.norad ? cp.b : cp.a);
       const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2197,6 +2232,7 @@ function skySculpture(P) {
         <span class="k">${esc2(FAMOUS[m.norad] || (m.geo ? 'geostationary ' + KIND[m.type] : KIND[m.type] || 'object'))}</span>
         <dl><dt>Height</dt><dd>${alt !== null ? fmtN(Math.round(alt)) + ' km' : '–'}</dd><dt>Speed</dt><dd>${spd !== null ? spd.toFixed(2) + ' km/s' : '–'}</dd>
         <dt>One orbit</dt><dd>${per > 1300 ? (per / 60).toFixed(1) + ' hours' : per.toFixed(0) + ' min'} · ${m.incl.toFixed(1)}° inclination</dd>
+        <dt>${m.geo ? 'Position' : 'Below it now'}</dt><dd>${esc2(below || '–')}</dd>
         <dt>Launched</dt><dd>${esc2(yr)} · ${esc2(m.launch)} · catalog no. ${m.norad}</dd>
         <dt>Next 24 h</dt><dd>${cp ? `closest pass ${cp.miss.toFixed(2)} km from ${esc2(other.name)} at ${cp.at.slice(11, 16)} UTC` : 'not among the closest passes screened'}</dd></dl>`;
       UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; S.follow = -1; pickMark.visible = pickTrack.visible = false; };
@@ -2241,7 +2277,7 @@ function skySculpture(P) {
       if (S.focus >= 0) unfocus();
       S.view = m.geo ? VIEWS.findIndex(v => v.geoView) : alt < 2500 ? 1 : 0;   // where it shows: the belt, low orbit up close, or the whole sky
       identify(i); S.follow = i; drawStats();
-      return { found: true, name: m.name, alt, spd, lat, lon, count, kind: m.geo ? 'geostationary ' + (KIND[m.type] || 'object') : KIND[m.type] || 'object' };
+      return { found: true, name: m.name, alt, spd, lat, lon, count, place: placeAt(lat, lon), geo: m.geo, kind: m.geo ? 'geostationary ' + (KIND[m.type] || 'object') : KIND[m.type] || 'object' };
     }
     SKY_API = { locate };
     let labT = 0;
@@ -2251,7 +2287,7 @@ function skySculpture(P) {
       placeLabels();
       if (S.pick >= 0 && S.pts) { const P = S.pts.geometry.attributes.position.array, i = S.pick * 3; pickMark.position.set(P[i], P[i + 1], P[i + 2]); }
     });
-    drawStats(); skyLoad(() => { start(); drawStats(); if (SKY_FIND && S.pts) { const f = SKY_FIND; SKY_FIND = null; setTimeout(() => skyFound(f, locate(f.name)), 300); } });
+    drawStats(); skyLoad(() => { if (SKYD.world && !S.painted) { S.painted = true; paintEarth(); } start(); drawStats(); if (SKY_FIND && S.pts) { const f = SKY_FIND; SKY_FIND = null; setTimeout(() => skyFound(f, locate(f.name)), 300); } });
     let statT = 0, drawT = 0;
     const v = new THREE.Vector3(), wp = new THREE.Vector3(), wc = new THREE.Vector3(), wcam = new THREE.Vector3(), LOW2 = (RE + 2500) ** 2;
     updates.push(dt => {
@@ -10166,7 +10202,7 @@ function skyFound(f, r) {
   const deg = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
   if (!r.found) { g.say(`I couldn't find ${r.name} in this catalog.`, "It may be too small to track, not published, or not in Earth orbit.", null, null); setVeeMood(g, 'apologetic', 6); return; }
   g.say(`${r.name}: ${Math.round(r.alt).toLocaleString('en-US')} km up, at ${r.spd.toFixed(2)} km/s.`,
-    `Over ${deg(r.lat, 'N', 'S')}, ${deg(r.lon, 'E', 'W')} right now${r.count > 1 ? ` · one of ${r.count.toLocaleString('en-US')} matches` : ''}. Its card is open.`, null, null);
+    `${r.geo ? `Parked over ${deg(r.lon, 'E', 'W')}${r.place ? ', above ' + r.place : ''}` : `Over ${r.place ? r.place + ', ' : ''}${deg(r.lat, 'N', 'S')}, ${deg(r.lon, 'E', 'W')} right now`}${r.count > 1 ? ` · one of ${r.count.toLocaleString('en-US')} matches` : ''}. Its card is open.`, null, null);
   setVeeMood(g, 'excited', 8);
 }
 function veeTakeTo(id) {
