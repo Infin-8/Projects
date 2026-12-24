@@ -834,7 +834,7 @@ const WING_PROJECTS = [
     stack: 'SGP4 (satellite.js) · CelesTrak GP data · spatial hashing',
     links: [['Today\'s close calls', 'https://quantumv.dev/sky'], ['CelesTrak', 'https://celestrak.org/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
     theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
-    floor: 'l3', pos: [7.92, 3.1, 1.8], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift
+    floor: 'l3', pos: [7.92, 3.1, 3.6], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift and clear of the floor guide (which ends at z 0.3)
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -6645,7 +6645,7 @@ const LIGHT_PATHS = (() => {
   { const E = L1.annexE; add(FI.l1, X, E.door.z, E.x1 - 6.2, E.door.z); }   // on from the lift branch, through the Entropy Room's doorway, down its aisle to the coin table
   add(FI.b1, X, door, X, 1.6); add(FI.b1, X, 1.6, POOL_RACK.x, 1.6); add(FI.b1, X, 1.6, B1.x1 - 4.2, 1.6); add(FI.b1, B1.x1 - 4.2, 1.6, B1.x1 - 4.2, 5.6);   // east to the chip atlas add(FI.b1, 0, 1.6, 0, front); add(FI.b1, POOL_RACK.x, 1.6, POOL_RACK.x, POOL_RACK.z - 1.2);   // and on to the storage rack
   add(FI.l2, X, door, X, 1.4); add(FI.l2, X, 1.4, -3.6, 1.4); add(FI.l2, -3.6, 1.4, -5.6, 1.4); add(FI.l2, -4.6, 1.4, -4.6, -3.95);   // and along the Recluda devices add(FI.l2, -3.6, 1.4, -3.6, 3.3); add(FI.l2, 3.6, 1.4, 3.6, 3.3);
-  add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front); add(FI.l3, X, 0.8, X, 1.8);   /* and on to A Crowded Sky, on the east wall */
+  add(FI.l3, X, door, X, 0.8); add(FI.l3, X, 0.8, -4.3, 0.8); add(FI.l3, -3.6, 0.8, -3.6, 2.3); add(FI.l3, 3.6, 0.8, 3.6, 2.3); add(FI.l3, 0, 0.8, 0, front); add(FI.l3, X, 0.8, X, 3.6);   /* and on to A Crowded Sky, on the east wall */
   add(FI.l3, -4.3, 0.8, -4.3, -7.3); add(FI.l3, -4.3, 0.8, -4.3, 2.4); add(FI.l3, -4.3, 2.4, -6.3, 2.4); add(FI.l3, -4.3, -7.3, -4.3, -8.6); add(FI.l3, -4.3, -8.6, -6.3, -8.6); add(FI.l3, -4.3, -7.3, 0, -7.3);
   // B2: out of the lift (door at z -2.85), straight to the rack, and branches to the Recluda wall and Recluda VPN
   add(FI.b2, X, door, X, -1.2); add(FI.b2, X, -1.2, GATE.x + GATE.w / 2 + 0.4, -1.2);   // to the glass server room's front
