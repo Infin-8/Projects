@@ -1295,6 +1295,13 @@ function floodSculpture(P) {
     const bucketOf = (sd, key) => sd === SIDES[0] ? FLOOD.fnv(key) % FLOOD.M : FLOOD.poly(key, S.a) % FLOOD.M;
     const avgProbes = sd => { const n = sd.chains.reduce((a, c) => a + c.length, 0); return n ? 1 + sd.chains.reduce((a, c) => a + c.length * (c.length - 1) / 2, 0) / n : 0; };
     const longest = sd => Math.max(0, ...sd.chains.map(c => c.length));
+    VEE_MOMENTS.flood = () => {   // from the tables' own chains and the race just run
+      const [L, R] = SIDES, A = S.result;
+      if (A && performance.now() - A.at < 20000) return { key: 'flood:' + A.round, event: true, title: `Secret seed: ${skyN(A.right)} lookups. Public hash: ${skyN(A.left)}.`, sub: `Same attack keys, same 10 seconds: the public hash piled them into one chain of ${A.chain}; the secret seed spread them out.` };
+      if (S.type === 'attack' && S.phase === 'insert') return { key: 'aim:' + S.round, title: `These keys are aimed at bucket ${FLOOD.TARGET}.`, sub: 'Watch the left table: anyone can compute its hash.' };
+      if (S.type === 'ordinary' && S.phase !== 'insert') return { key: 'ord:' + S.round, title: 'Ordinary keys: both tables keep up.', sub: `${avgProbes(L).toFixed(1)} and ${avgProbes(R).toFixed(1)} probes per lookup.` };
+      return null;
+    };
     const blockXY = (b, j) => [CX0 + b * CW + CW / 2, BASE - (j + 0.5) * S.pitch];
     function draw(sd, i) {
       const x = sd.g, n = S.keys.length ? S.k : 0;
@@ -1359,7 +1366,8 @@ function floodSculpture(P) {
           if (sd.look) { const [px, py] = blockXY(sd.look.b, sd.look.at), [lx, ly] = toLocal(sd, px, py); sd.cursor.position.set(lx, ly, 0.03); sd.cursor.visible = true; }
         }
         if ((redraw += dt) > 0.5) { redraw = 0; drawAll(); }
-        if (S.t > 10) { S.phase = 'hold'; S.t = 0; SIDES.forEach(sd => { sd.cursor.visible = false; }); drawAll(); }
+        if (S.t > 10) { S.phase = 'hold'; S.t = 0; SIDES.forEach(sd => { sd.cursor.visible = false; }); drawAll();
+          if (S.type === 'attack') S.result = { round: S.round, left: SIDES[0].done, right: SIDES[1].done, chain: longest(SIDES[0]), at: performance.now() }; }
         return;
       }
       if (S.phase === 'hold' && S.t > 4) startRound(S.aim || (S.type === 'attack' ? 'ordinary' : 'attack')), S.aim = null;
@@ -1441,6 +1449,13 @@ function groverSculpture(P) {
       S.m = m; S.seq = seq; S.i = 0; S.t = 0; S.amp = uniform(); S.drawn = false; S.meanShown = false;
     }
     const bits = i => i.toString(2).padStart(3, '0');
+    VEE_MOMENTS.grover = () => {   // the item on view, as ibm_kingston measured it after the same number of steps
+      const D = GROVER.data, cur = S.seq[S.i]; if (!D || !cur) return null;
+      const k = cur.k, m = S.m, c = D.counts['3'][bits(m)][String(k)], n = c.reduce((p, q) => p + q, 0), got = (c[m] / n * 100).toFixed(1), id = (GROVER.ideal(k) * 100).toFixed(1);
+      if (cur.done && k === 2) return { key: 'grover', event: true, title: `${D.backend} found ${bits(m)} ${got}% of the time.`, sub: `After 2 steps, against an ideal ${id}%. A blind guess gets 12.5%.` };
+      if (cur.done && k === 3) return { key: 'over:' + m, title: 'A third step overshoots.', sub: `The ideal falls to ${id}%; ${D.backend} measured ${got}%.` };
+      return { key: `step:${m}:${k}`, title: `Searching for ${bits(m)}.`, sub: k ? `After ${k} step${k > 1 ? 's' : ''}, ${D.backend} found it ${got}% of the time.` : 'Every item starts at 12.5%.' };
+    };
     function drawAmp() {
       const x = ag, cur = S.seq[S.i], a = S.amp, m = S.m;
       x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 1024); x.textAlign = 'left';
@@ -1608,6 +1623,11 @@ function memorySculpture(P) {
     const packets = [0, 1, 2, 3].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xbff7ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(0.24); s.visible = false; g.add(s); return s; });
     const pat = () => QMEMD.data.patterns[S.k];
     const pc = v => v == null ? '—' : (v * 100).toFixed(0) + '%';
+    VEE_MOMENTS.memory = () => {   // the stored pattern on view, as ibm_kingston read it both ways
+      if (!QMEMD.data) return null; const p = pat(), d = p.pattern;
+      if (p.qrom.grover != null) return { key: 'memory', event: true, title: `Stored ${d}: Grover finds the 1.`, sub: `${pc(p.qrom.grover)} of the time as gates, ${pc(p.bb.grover)} with routers. A guess gets 25%.` };
+      return { key: 'mem:' + S.k, title: `Stored ${d}.`, sub: `Reading every address at once: the right bit ${pc(p.qrom.read)} as gates, ${pc(p.bb.read)} with routers.` };
+    };
 
     function drawPanel() {
       const x = panel.g, D = QMEMD.data && QMEMD.data.summary;
@@ -1749,6 +1769,10 @@ function shorSculpture(P) {
     const P1 = panel(-2.3), P2 = panel(0), P3 = panel(2.3);
     const base = () => SHORD.data.bases[SHORD.data.order[S.i]], A = () => SHORD.data.order[S.i];
     const pc = v => (v * 100).toFixed(1) + '%';
+    VEE_MOMENTS.shor = () => {   // the base on view: ibm_kingston's factoring, shortcut and general
+      const D = SHORD.data; if (!D) return null; const a2 = D.order[S.i], b = D.bases[String(a2)];
+      return { key: 'shor:' + a2, event: true, title: `Base ${a2}: 15 = 3 × 5 in ${pc(b.shortcut.factored)} of shots.`, sub: `ibm_kingston, with the 15-only shortcut (ideal 75%). The general circuit, ${b.general.gates.toLocaleString('en-US')} gates, got ${pc(b.general.factored)}.` };
+    };
     const frame = (x, title, sub) => {
       x.fillStyle = '#060a12'; x.fillRect(0, 0, 1024, 1024); x.strokeStyle = 'rgba(244,114,182,0.55)'; x.lineWidth = 3; x.strokeRect(6, 6, 1012, 1012);
       x.textAlign = 'left'; x.fillStyle = '#f9a8d4'; x.font = '600 30px "IBM Plex Mono", monospace'; x.fillText(title, 48, 72);
@@ -1915,7 +1939,8 @@ function skyMorseText(o, A2, playing) {
   const text = r.chars.filter(c => c.t <= upto).map(c => c.c).join('').replace(/\s+/g, ' ').trim();
   return { head: `MORSE · ${r.wpm} WPM`, text: text || (playing ? 'listening for the first letter…' : ''), dim: !text };
 }
-/* Vee notices what's happening (2026-12-25). Each exhibit with live data registers a function here that says, from that data, what
+/* Vee notices what's happening (2026-12-25). Each exhibit with live or measured data (Listening In, A Crowded Sky, the Birthday
+   Table, the Flood, Grover, One Memory, Shor, the EaaS world) registers a function here that says, from that data, what
    is going on this moment: { key, title, sub, event }. Vee uses it two ways: an event (a Morse pass she's reading, the Birthday
    Table's first shared bucket, the sky's closest pair) she mentions unprompted when she's free (at most every 20 s, once per key),
    and the moment is one of her idle nudges. Every line is filled in from the data on screen, so it can't drift from it. */
@@ -9564,6 +9589,13 @@ function buildPlatformWorld() {
   };
   fairSt.actVerb = () => doorK < 0.95 ? 'Open' : 'Draw'; fairSt.actLift = -0.6;
   fDraw(); fCommit();   // one commitment per visit to the world, asked for as you step in
+  VEE_MOMENTS.platform = () => {   // your draw and its check, else the live stream on this page
+    if (fLast && fOk === true) { const t = TIER[fLast.tier][0]; return { key: 'fair:' + (fLast.id || fLast.server_seed.slice(0, 8)), event: true, title: `${t[0] + t.slice(1).toLowerCase()}, and it checks out.`, sub: `The seed matches the fingerprint you saw before you drew. Odds: ${FD.weights[fLast.tier]} in 100.` }; }
+    if (fLast && fOk === false) return { key: 'bad:' + (fLast.id || fLast.server_seed.slice(0, 8)), event: true, title: "That draw didn't check out.", sub: "The revealed seed doesn't match its fingerprint." };
+    if (!qrngLive()) return { key: 'off', title: 'The quantum stream is offline right now.', sub: "Until it's back, the hall uses your browser's randomness." };
+    if (QRNG.used) return { key: 'bits', title: `${QRNG.used.toLocaleString('en-US')} live bits on this page so far.`, sub: QRNG.used < 1000 ? `${(QRNG.ones / QRNG.used * 100).toFixed(1)}% of them ones so far; it settles near 50% as more arrive.` : `${(QRNG.ones / QRNG.used * 100).toFixed(1)}% of them ones; fair bits sit near 50%.` };
+    return null;
+  };
 
   // door 2: the QRNG API, a real call each time you tap: 32 bytes (one 256-bit key, as QES-256 makes them) and a UUID
   const ac = mk(1024, 820), ag = ac.getContext('2d'), atex = new THREE.CanvasTexture(ac); atex.anisotropy = 8;
@@ -11325,7 +11357,7 @@ function tick() {
     const g = world ? world.vee : vee;
     if (g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > 6) {
       lastInput = performance.now();
-      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set, m = k % 3 === 0 ? veeMoment() : null;   // in turn: what's happening, a question about here, a tip
+      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set, m0 = k % 3 === 0 ? veeMoment() : null, m = m0 && m0.key !== veeMomentLast ? m0 : null;   // in turn: what's happening (unless she just said it), a question about here, a tip
       const h = m ? [m.title, m.sub] : k % 3 === 1 && set ? [`Ask me: “${set[1][veeTryK++ % set[1].length]}”`, touchUI ? 'Tap me to ask.' : 'Click me, or press E beside me.'] : hints[Math.floor(k / 3) % hints.length];
       if (m) veeMomentLast = m.key;
       g.say(h[0], h[1], null, null); veeNudgeText = g.text; g.waveT = 1.4;
