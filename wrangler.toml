@@ -18,3 +18,7 @@ run_worker_first = true   # every request goes through worker.js first, so the o
 [[kv_namespaces]]
 binding = "HALL_SKY"
 id = "d0d523be559c413b9b774e81ab35765c"
+
+# the deployed version, for /api/health
+[version_metadata]
+binding = "CF_VERSION_METADATA"

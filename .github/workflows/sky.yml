@@ -44,28 +44,47 @@ jobs:
           npx --yes wrangler@4 kv key get docking.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/docking-prev.json" || rm -f "$RUNNER_TEMP/docking-prev.json"
           npx --yes wrangler@4 kv key get radio.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/radio-prev.json" || rm -f "$RUNNER_TEMP/radio-prev.json"
       - name: Upload to KV
+        id: upload
         run: npx --yes wrangler@4 kv key put sky.json --path "$RUNNER_TEMP/sky.json" --namespace-id $NS --remote
       # the next 24 hours' close calls (about 3 minutes); if this fails, the catalog above is already published
       - name: Screen the next 24 hours
+        id: screen
         run: node scripts/sky-closecalls.mjs --in "$RUNNER_TEMP/sky.json" --out "$RUNNER_TEMP/close-calls.json"
       - name: Upload the close calls
+        id: ccup
         run: npx --yes wrangler@4 kv key put close-calls.json --path "$RUNNER_TEMP/close-calls.json" --namespace-id $NS --remote
       # one line of history per run, with how far the previous catalog's predictions drifted (runs even if screening failed)
       - name: Add to the history
+        id: history
         if: ${{ !cancelled() && steps.fetch.outcome == 'success' }}
         run: |
           node scripts/sky-history.mjs --sky "$RUNNER_TEMP/sky.json" --prev "$RUNNER_TEMP/prev.json" --cc "$RUNNER_TEMP/close-calls.json" --history "$RUNNER_TEMP/history.json" --out "$RUNNER_TEMP/history-new.json"
           npx --yes wrangler@4 kv key put sky-history.json --path "$RUNNER_TEMP/history-new.json" --namespace-id $NS --remote
       # who's docked to what, and arrivals and departures confirmed by two runs in a row
       - name: Docked craft
+        id: docking
         if: ${{ !cancelled() && steps.fetch.outcome == 'success' }}
         run: |
           node scripts/sky-docking.mjs --sky "$RUNNER_TEMP/sky.json" --prev "$RUNNER_TEMP/docking-prev.json" --out "$RUNNER_TEMP/docking.json"
           npx --yes wrangler@4 kv key put docking.json --path "$RUNNER_TEMP/docking.json" --namespace-id $NS --remote
       # what SatNOGS ground stations heard since the last run (polite paging; can never hold up the steps above)
       - name: Radio (SatNOGS)
+        id: radio
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
           node scripts/sky-radio.mjs --prev "$RUNNER_TEMP/radio-prev.json" --out "$RUNNER_TEMP/radio.json"
           npx --yes wrangler@4 kv key put radio.json --path "$RUNNER_TEMP/radio.json" --namespace-id $NS --remote
+      # what this run did, job by job, for hall.quantumv.dev/api/health (always runs, even after a failure)
+      - name: Status
+        if: ${{ always() }}
+        env:
+          OUT_CATALOG: ${{ steps.fetch.outcome == 'success' && steps.upload.outcome || steps.fetch.outcome }}
+          OUT_CLOSE_CALLS: ${{ steps.screen.outcome == 'success' && steps.ccup.outcome || steps.screen.outcome }}
+          OUT_HISTORY: ${{ steps.history.outcome }}
+          OUT_DOCKING: ${{ steps.docking.outcome }}
+          OUT_RADIO: ${{ steps.radio.outcome }}
+        run: |
+          npx --yes wrangler@4 kv key get status.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/status-prev.json" || rm -f "$RUNNER_TEMP/status-prev.json"
+          node scripts/sky-status.mjs --prev "$RUNNER_TEMP/status-prev.json" --out "$RUNNER_TEMP/status.json"
+          npx --yes wrangler@4 kv key put status.json --path "$RUNNER_TEMP/status.json" --namespace-id $NS --remote

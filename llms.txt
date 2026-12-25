@@ -1,0 +1,55 @@
+# Quantum Hall
+
+> A walkable 3D gallery at https://hall.quantumv.dev of Quantum V^ projects: live satellites and space debris, satellite radio, quantum computing experiments, randomness and data structures, apps, and the builder's office. Its guide is Vee, an AI assistant. All data here is public; nothing requires sign-in.
+
+Deep links: `#<exhibit>` stands you in front of an exhibit, `#<exhibit>-world` opens its world (each world has a guided tour: press T), `#<floor>` lands on a floor.
+
+## Exhibits
+
+- [KaizenDoku](https://hall.quantumv.dev/#kaizendoku-world): Sudoku. With Friends. (floor L2; in front of it: https://hall.quantumv.dev/#kaizendoku)
+- [STEADYWATCH™ HANDHELD](https://hall.quantumv.dev/#handheld-world): Practice Panel (floor L2; in front of it: https://hall.quantumv.dev/#handheld)
+- [Recluda](https://hall.quantumv.dev/#recluda-world): Signing In. Made Easy. (floor L2; in front of it: https://hall.quantumv.dev/#recluda)
+- [Quantum V^ EaaS](https://hall.quantumv.dev/#platform-world): Entropy as a Service: randomness you can prove (floor L1; in front of it: https://hall.quantumv.dev/#platform)
+- [The Birthday Table](https://hall.quantumv.dev/#birthday-world): Random keys, 256 buckets: how soon do two share one? (floor L3; in front of it: https://hall.quantumv.dev/#birthday)
+- [The Flood](https://hall.quantumv.dev/#flood-world): Same keys, two hash tables: only one can be aimed at. (floor L3; in front of it: https://hall.quantumv.dev/#flood)
+- [Grover Search](https://hall.quantumv.dev/#grover-world): Finding one item in eight, on a real quantum computer. (floor L3; in front of it: https://hall.quantumv.dev/#grover)
+- [Shor's Algorithm](https://hall.quantumv.dev/#shor-world): Factoring 15 on ibm_kingston, and a test of whether it was really quantum. (floor L3; in front of it: https://hall.quantumv.dev/#shor)
+- [One Memory, Two Ways](https://hall.quantumv.dev/#memory-world): The same quantum memory built twice on ibm_kingston: as gates, and with quantum routers. (floor L3; in front of it: https://hall.quantumv.dev/#memory)
+- [A Crowded Sky](https://hall.quantumv.dev/#sky-world): Satellites and debris, live: which pairs come close? (floor L3; in front of it: https://hall.quantumv.dev/#sky)
+- [Listening In](https://hall.quantumv.dev/#listen-world): Satellites talk: hear what volunteer ground stations recorded (floor L3; in front of it: https://hall.quantumv.dev/#listen)
+- [Recluda VPN](https://hall.quantumv.dev/#oidc-world): VPN and sign-in approval with your biometric key (floor B2; in front of it: https://hall.quantumv.dev/#oidc)
+- [Vee's world](https://hall.quantumv.dev/#vee-world): how the guide thinks: facts, the library, the model, guardrails
+- [The builder's office](https://hall.quantumv.dev/#about-world): career timeline, skills, notable work, contact (floor L4)
+
+## Floors
+
+- [B4 · Logic Range](https://hall.quantumv.dev/#b4)
+- [B3 · IT Range](https://hall.quantumv.dev/#b3)
+- [B2 · Recluda](https://hall.quantumv.dev/#b2)
+- [B1 · Cryostat Lab](https://hall.quantumv.dev/#b1)
+- [L1 · Lobby](https://hall.quantumv.dev/#l1)
+- [L2 · Apps](https://hall.quantumv.dev/#l2)
+- [L3 · Platform Wing](https://hall.quantumv.dev/#l3)
+- [L4 · Builder's Office](https://hall.quantumv.dev/#l4)
+
+## Public API (read-only JSON, CORS open, ETags, refreshed every 6 hours)
+
+- [Index](https://hall.quantumv.dev/api): every endpoint and what it returns
+- [Health](https://hall.quantumv.dev/api/health): the last 6-hour run job by job (last success, last error) and how old each dataset is; use it to tell a quiet day from a broken pipeline
+- [Sky, latest](https://hall.quantumv.dev/api/sky/latest): objects screened, passes within 5 and 1 km in the next 24 hours, closest passes with catalog numbers, the geostationary belt, who's docked, orbit drift
+- [Sky, history](https://hall.quantumv.dev/api/sky/history): one line per run
+- [Listening, latest](https://hall.quantumv.dev/api/listening/latest): SatNOGS stations and good recordings this week, most heard, newly heard, gone quiet (CC BY-SA 4.0)
+- [Listening, history](https://hall.quantumv.dev/api/listening/history): one line per run
+
+Every response carries `schema`, `generated_at`, `data_as_of`, `age_hours`, `stale` (older than 12 hours), `source`, `license` and `units`. Raw files the exhibits load: /sky.json, /close-calls.json, /sky-history.json, /docking.json, /radio.json.
+
+## Ask
+
+- [Vee's library over MCP](https://mcp.quantumv.dev): search the Quantum V^ research and ask for close calls in orbit (tools: search_quantumv_library, sky_close_calls); free, no sign-in
+- [AI guide](https://quantumv.dev/ai-guide): how Vee works and how to build one
+- [Today's close calls](https://quantumv.dev/sky): the human-readable page
+
+## Notes
+
+- Screening, not a forecast: public orbits are good to about a kilometre.
+- SatNOGS hears only what volunteers schedule; not being heard is a hint, never proof a satellite is dead.
