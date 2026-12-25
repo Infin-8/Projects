@@ -12,7 +12,7 @@ export default {
     }
     // A Crowded Sky's catalog, refreshed every 6 hours by the GitHub Action (.github/workflows/sky.yml); the
     // snapshot committed in assets/ if KV is empty or unreachable. Edge-cached for 10 minutes.
-    const SKY_FILES = { '/sky.json': ['sky.json', '/assets/sky-snapshot.json'], '/close-calls.json': ['close-calls.json', '/assets/close-calls-snapshot.json'], '/sky-history.json': ['sky-history.json', '/assets/sky-history-seed.json'], '/docking.json': ['docking.json', '/assets/docking-seed.json'] };
+    const SKY_FILES = { '/sky.json': ['sky.json', '/assets/sky-snapshot.json'], '/close-calls.json': ['close-calls.json', '/assets/close-calls-snapshot.json'], '/sky-history.json': ['sky-history.json', '/assets/sky-history-seed.json'], '/docking.json': ['docking.json', '/assets/docking-seed.json'], '/radio.json': ['radio.json', '/assets/radio-seed.json'] };
     if (SKY_FILES[url.pathname]) {
       const [key, fallback] = SKY_FILES[url.pathname];
       const live = env.HALL_SKY && await env.HALL_SKY.get(key, { type: 'stream', cacheTtl: 600 }).catch(() => null);

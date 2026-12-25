@@ -1885,7 +1885,7 @@ const SKY_CARDS = {
         g.fillText(`heard by ${who}`, 390, y + 124);
         g.fillText(ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`, 390, y + 164);
         g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT' : 'E TO HEAR IT', 390, y + 222);
-        g.fillStyle = '#6b7489'; g.font = '22px "IBM Plex Sans", sans-serif'; g.fillText('Left: its waterfall, frequency across, time down.', 390, y + 270); g.fillText('SatNOGS (Libre Space Foundation), CC BY-SA 4.0', 390, y + 298);
+        g.fillStyle = '#6b7489'; g.font = '22px "IBM Plex Sans", sans-serif'; { const R = SKYD.radio; g.fillText(R && R.week ? `This week: ${R.week.sats} satellites heard by ${R.week.stations} stations` : 'Left: its waterfall, frequency across, time down.', 390, y + 270); } g.fillText('SatNOGS (Libre Space Foundation), CC BY-SA 4.0', 390, y + 298);
         return;
       }
       // NOTE: the live spectrum 0 to 4 kHz as bands, the dominant tone and its harmonics marked
@@ -2032,6 +2032,7 @@ function skyLoad(done) {
     json('assets/world-110m.json').then(w => { SKYD.world = w; call(); }).catch(() => {});
     json('/sky-history.json').catch(() => json('assets/sky-history-seed.json')).then(h => { SKYD.hist = h; call(); }).catch(() => {});
     skySatnogs();
+    json('/radio.json').catch(() => json('assets/radio-seed.json')).then(r => { SKYD.radio = r; call(); }).catch(() => {});
     json('/docking.json').catch(() => json('assets/docking-seed.json')).then(k => { SKYD.dock = k; SKYD.dockSet = new Set(k.groups.filter(g => g.kind === 'station' || g.kind === 'servicing').flatMap(g => [...g.modules, ...g.visitors].map(o => o.norad))); call(); }).catch(() => {});   // who's docked to what   // Natural Earth's countries, for the land and 'below it now'
   }).catch(() => { SKYD.loading = false; SKYD.failed = true; call(); });
 }
@@ -2425,6 +2426,8 @@ function skySculpture(P) {
         <dt>${m.geo ? 'Position' : 'Below it now'}</dt><dd>${esc2(below || '–')}</dd>
         ${(() => { const K2 = SKYD.dock; if (!K2) return ''; const host = K2.attached[m.norad]; const g = K2.groups.find(g => g.host.norad === m.norad && (g.kind === 'station' || g.kind === 'servicing'));
           return host ? `<dt>Docked to</dt><dd>${esc2(K2.names[host] || host)}</dd>` : g ? `<dt>Docked here</dt><dd>${esc2(g.visitors.map(v => v.name).join(', ') || 'none')}</dd>` : ''; })()}
+        ${(() => { const R = SKYD.radio, r = R && R.sats && R.sats[m.norad]; if (!r) return ''; const h = (Date.now() - Date.parse(r.last)) / 3600e3, wk = Object.entries(r.days).filter(([d]) => Date.parse(d) > Date.now() - 7 * 864e5).reduce((n, [, c]) => n + c, 0);
+          return `<dt>Heard on radio</dt><dd>${h < 1 ? 'within the hour' : h < 48 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' days ago'}${wk ? ` · ${wk} time${wk > 1 ? 's' : ''} this week by ${Object.keys(r.st).length} station${Object.keys(r.st).length > 1 ? 's' : ''}` : ''} (SatNOGS)</dd>`; })()}
         <dt>Launched</dt><dd>${esc2(yr)} · ${esc2(m.launch)} · catalog no. ${m.norad}</dd>
         <dt>Next 24 h</dt><dd>${cp ? `closest pass ${cp.miss.toFixed(2)} km from ${esc2(other.name)} at ${cp.at.slice(11, 16)} UTC` : 'not among the closest passes screened'}</dd></dl>`;
       UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; S.follow = -1; pickMark.visible = pickTrack.visible = false; };

@@ -42,6 +42,7 @@ jobs:
           npx --yes wrangler@4 kv key get sky.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/prev.json" || rm -f "$RUNNER_TEMP/prev.json"
           npx --yes wrangler@4 kv key get sky-history.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/history.json" || rm -f "$RUNNER_TEMP/history.json"
           npx --yes wrangler@4 kv key get docking.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/docking-prev.json" || rm -f "$RUNNER_TEMP/docking-prev.json"
+          npx --yes wrangler@4 kv key get radio.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/radio-prev.json" || rm -f "$RUNNER_TEMP/radio-prev.json"
       - name: Upload to KV
         run: npx --yes wrangler@4 kv key put sky.json --path "$RUNNER_TEMP/sky.json" --namespace-id $NS --remote
       # the next 24 hours' close calls (about 3 minutes); if this fails, the catalog above is already published
@@ -61,3 +62,10 @@ jobs:
         run: |
           node scripts/sky-docking.mjs --sky "$RUNNER_TEMP/sky.json" --prev "$RUNNER_TEMP/docking-prev.json" --out "$RUNNER_TEMP/docking.json"
           npx --yes wrangler@4 kv key put docking.json --path "$RUNNER_TEMP/docking.json" --namespace-id $NS --remote
+      # what SatNOGS ground stations heard since the last run (polite paging; can never hold up the steps above)
+      - name: Radio (SatNOGS)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          node scripts/sky-radio.mjs --prev "$RUNNER_TEMP/radio-prev.json" --out "$RUNNER_TEMP/radio.json"
+          npx --yes wrangler@4 kv key put radio.json --path "$RUNNER_TEMP/radio.json" --namespace-id $NS --remote
