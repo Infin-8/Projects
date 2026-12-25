@@ -1858,30 +1858,74 @@ function skyCardBase(g, p, title, line) {
 const skyN = n => Math.round(n).toLocaleString('en-US');
 const SKY_CARDS = {
   "HOW THEY'RE FOUND": {
+    // While a recording plays, HANDHELD's ideas, rebuilt for the browser: NOTE's harmonic bands (a live spectrum with the dominant
+    // tone's harmonics marked), its tuner (the dominant pitch and nearest note), and TRACK's slow-down without changing the pitch.
+    // SatNOGS stations correct for Doppler as they record, so a steady band means the station predicted the orbit well.
+    fast: () => !!(SKY_SAT.audio && !SKY_SAT.audio.paused),
     draw(g, p) {
       const y = skyCardBase(g, p, this.title, 'Radar and telescopes find debris from outside. Working satellites also talk: volunteer ground stations record them. Heard lately:');
       const L = SKY_SAT.list; if (!L) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('Tuning in…', 56, y + 40); return; }
       if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('SatNOGS is quiet right now.', 56, y + 40); return; }
-      if (performance.now() - SKY_SAT.t > 9000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
+      const playing = this.fast();
+      if (!playing && performance.now() - SKY_SAT.t > 9000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
       const o = L[SKY_SAT.k];
       if (SKY_SAT.imgFor !== o.id) { SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
+      // the waterfall, the whole pass squeezed into a square (frequency across, time down), with a playhead while it plays
       g.fillStyle = '#05070b'; g.fillRect(56, y, 300, 300);
-      if (SKY_SAT.img) { const im = SKY_SAT.img; g.drawImage(im, 0, 0, im.width, Math.min(im.height, im.width), 56, y, 300, 300); }
+      if (SKY_SAT.img) g.drawImage(SKY_SAT.img, 0, 0, SKY_SAT.img.width, SKY_SAT.img.height, 56, y, 300, 300);
+      const A2 = SKY_SAT.audio;
+      if (playing && A2.duration) { const py = y + 300 * A2.currentTime / A2.duration; g.fillStyle = '#5ff0ff'; g.fillRect(56, py - 1, 300, 3); }
       g.strokeStyle = 'rgba(125,211,252,0.4)'; g.lineWidth = 2; g.strokeRect(56, y, 300, 300);
       const ago = Math.max(1, Math.round((Date.now() - Date.parse(o.end)) / 60000));
-      g.fillStyle = '#f1e6cf'; g.font = '600 38px "IBM Plex Mono", monospace'; g.fillText(o.name.slice(0, 22), 390, y + 40);
+      g.fillStyle = '#f1e6cf'; g.font = '600 36px "IBM Plex Mono", monospace'; g.fillText(o.name.slice(0, 20), 390, y + 40);
       g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif';
-      g.fillText(`${(o.freq / 1e6).toFixed(3)} MHz · ${String(o.mode || '').slice(0, 18)}`, 390, y + 86);
-      g.fillText(`heard by ${String(o.station || '').replace(/[^A-Za-z0-9 '-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || 'a ground station'}`, 390, y + 124);
-      g.fillText(ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`, 390, y + 162);
-      g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT' : 'E TO HEAR IT', 390, y + 220);
-      g.fillStyle = '#6b7489'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText('Left: its waterfall (frequency across, time down). SatNOGS, CC BY-SA 4.0', 390, y + 290);
+      g.fillText(`${(o.freq / 1e6).toFixed(3)} MHz · ${String(o.mode || '').slice(0, 16)}`, 390, y + 84);
+      const who = String(o.station || '').replace(/[^A-Za-z0-9 '-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 22) || 'a ground station';
+      if (!playing) {
+        g.fillText(`heard by ${who}`, 390, y + 124);
+        g.fillText(ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`, 390, y + 164);
+        g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT' : 'E TO HEAR IT', 390, y + 222);
+        g.fillStyle = '#6b7489'; g.font = '22px "IBM Plex Sans", sans-serif'; g.fillText('Left: its waterfall, frequency across, time down.', 390, y + 270); g.fillText('SatNOGS (Libre Space Foundation), CC BY-SA 4.0', 390, y + 298);
+        return;
+      }
+      // NOTE: the live spectrum 0 to 4 kHz as bands, the dominant tone and its harmonics marked
+      const an = SKY_SAT.an, sr = SKY_SAT.ctx.sampleRate, bins = an.frequencyBinCount, hz = sr / an.fftSize, top = Math.min(bins, Math.floor(4000 / hz));
+      const db = SKY_SAT.buf || (SKY_SAT.buf = new Float32Array(bins)); an.getFloatFrequencyData(db);
+      const SX = 390, SY = y + 104, SW = 578, SH = 96;
+      g.fillStyle = '#05070b'; g.fillRect(SX, SY, SW, SH);
+      let peak = -1, pv = -Infinity; for (let i = Math.ceil(150 / hz); i < top; i++) if (db[i] > pv) { pv = db[i]; peak = i; }
+      for (let x = 0; x < SW; x++) {
+        const i = Math.floor(x / SW * top), v = Math.max(0, Math.min(1, (db[i] + 100) / 70));
+        g.fillStyle = `rgba(95,240,255,${0.15 + 0.85 * v})`; g.fillRect(SX + x, SY + SH * (1 - v), 1, SH * v);
+      }
+      let f = 0;
+      if (peak > 0 && pv > -75) {   // the peak, refined between bins
+        const a1 = db[peak - 1], a2 = db[peak], a3 = db[peak + 1], d = (a1 - a3) / (2 * (a1 - 2 * a2 + a3) || 1); f = (peak + (isFinite(d) ? d : 0)) * hz;
+        for (let h = 1; h <= 4; h++) { const fx = SX + SW * f * h / (top * hz); if (fx > SX + SW) break; g.fillStyle = h === 1 ? '#ffc24a' : 'rgba(255,194,74,0.5)'; g.fillRect(fx - 1, SY, h === 1 ? 3 : 2, SH); }
+      }
+      g.fillStyle = '#6b7489'; g.font = '18px "IBM Plex Mono", monospace'; g.fillText('0', SX, SY + SH + 20); g.textAlign = 'right'; g.fillText('4 kHz', SX + SW, SY + SH + 20); g.textAlign = 'left';
+      // the tuner
+      const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+      g.fillStyle = '#f1e6cf'; g.font = '600 30px "IBM Plex Mono", monospace';
+      if (f > 0) { const m = 12 * Math.log2(f / 440) + 69, r = Math.round(m), cents = Math.round((m - r) * 100); g.fillText(`${Math.round(f).toLocaleString('en-US')} Hz · ${NOTES[((r % 12) + 12) % 12]}${Math.floor(r / 12) - 1} ${cents >= 0 ? '+' : '−'}${Math.abs(cents)}¢`, 390, y + 252); }
+      else g.fillText('listening…', 390, y + 252);
+      g.fillStyle = '#7dd3fc'; g.font = '600 24px "IBM Plex Mono", monospace';
+      g.fillText(`${A2.playbackRate === 1 ? 'FULL SPEED' : A2.playbackRate === 0.5 ? 'HALF SPEED, PITCH KEPT' : 'QUARTER SPEED, PITCH KEPT'} · ${touchUI ? 'TAP' : 'E'}: ${SKY_CARDS["HOW THEY'RE FOUND"].verb().toUpperCase()}`, 390, y + 290);
     },
-    verb: () => SKY_SAT.audio && !SKY_SAT.audio.paused ? 'Stop' : 'Hear it',
+    verb: () => { const A2 = SKY_SAT.audio; if (!A2 || A2.paused) return 'Hear it'; return A2.playbackRate === 1 ? 'Half speed' : A2.playbackRate === 0.5 ? 'Quarter speed' : 'Stop'; },
     act() {
       const L = SKY_SAT.list; if (!L || !L.length) return;
-      if (SKY_SAT.audio && !SKY_SAT.audio.paused) { SKY_SAT.audio.pause(); return; }
-      SKY_SAT.audio = new Audio(L[SKY_SAT.k].audio); SKY_SAT.audio.play().catch(() => {}); SKY_SAT.t = performance.now() + 60000;   // stay on this one while it plays
+      const A2 = SKY_SAT.audio;
+      if (A2 && !A2.paused) {   // full → half → quarter (pitch kept) → stop
+        if (A2.playbackRate === 1) A2.playbackRate = 0.5; else if (A2.playbackRate === 0.5) A2.playbackRate = 0.25; else { A2.pause(); SKY_SAT.t = performance.now(); }
+        return;
+      }
+      if (!SKY_SAT.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; SKY_SAT.ctx = new AC(); SKY_SAT.an = SKY_SAT.ctx.createAnalyser(); SKY_SAT.an.fftSize = 8192; SKY_SAT.an.smoothingTimeConstant = 0.6; SKY_SAT.an.connect(SKY_SAT.ctx.destination); }
+      if (SKY_SAT.ctx.state === 'suspended') SKY_SAT.ctx.resume();
+      const au = new Audio(); au.crossOrigin = 'anonymous'; au.preservesPitch = true; au.mozPreservesPitch = true; au.webkitPreservesPitch = true;
+      au.src = L[SKY_SAT.k].audio; SKY_SAT.ctx.createMediaElementSource(au).connect(SKY_SAT.an);
+      if (SKY_SAT.audio) SKY_SAT.audio.pause();
+      SKY_SAT.audio = au; au.play().catch(() => {}); SKY_SAT.t = performance.now();
     } },
   'THE CATALOG': {
     draw(g, p) {
@@ -1958,7 +2002,7 @@ function skyUI() {
   document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'skyUI'; root.innerHTML = '<div class="labs"></div><div class="sky-card" hidden></div>'; document.body.appendChild(root);
   SKY_UI = { root, labs: root.querySelector('.labs'), card: root.querySelector('.sky-card') };
-  setInterval(() => { if (!world || world.pt.p.id !== 'sky') root.hidden = true; }, 400);   // another world, or the hall
+  setInterval(() => { if (!world || world.pt.p.id !== 'sky') { root.hidden = true; if (SKY_SAT.audio && !SKY_SAT.audio.paused) SKY_SAT.audio.pause(); } }, 400);   // another world, or the hall: hide the names, stop any recording
   return SKY_UI;
 }
 const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
@@ -9366,19 +9410,21 @@ function buildProductWorld(p) {
   const row = p.modules.map(([title, text], i) => ({ kind: 'module', title, text, i }));
   row.splice(Math.floor(row.length / 2), 0, { kind: 'hero' });
   const n = row.length, mStep = n > 5 ? 21 : 24, MR = 11, MW = n > 5 ? 3.5 : 4.2, MH = MW * 0.625, MY = 6.0;
+  const LOW = p.id === 'sky';   // A Crowded Sky has no website screen in front, so its cards sit lower, easier to read
   row.forEach((item, k) => {
     const g = place((k - (n - 1) / 2) * mStep, MR);
     const live = item.kind === 'module' && p.id === 'sky' ? SKY_CARDS[item.title] : null;   // A Crowded Sky's screens show live data
     const canvas = item.kind === 'hero' ? productHeroCanvas(p) : live ? skyCardCanvas(p, item.title, live) : productScreenCanvas(p, item.title, item.text);
-    const scr = display(canvas, MW, MH); scr.position.y = MY; g.add(scr);
-    if (live) { const tex = scr.children[1].material.map; let acc = 1.5; updates.push(dt => { acc += dt; if (acc > 2) { acc = 0; live.draw(canvas.getContext('2d'), p); tex.needsUpdate = true; } }); }
-    stand(g, { y: MY, w: MW }, MH);
+    const my = LOW && item.kind === 'module' ? 3.7 : MY;
+    const scr = display(canvas, MW, MH); scr.position.y = my; g.add(scr);
+    if (live) { const tex = scr.children[1].material.map; let acc = 1.5; updates.push(dt => { acc += dt; if (acc > (live.fast && live.fast() ? 0.07 : 2)) { acc = 0; live.draw(canvas.getContext('2d'), p); tex.needsUpdate = true; } }); }
+    stand(g, { y: my, w: MW }, MH);
     const glowM = new THREE.MeshBasicMaterial({ color: A, transparent: true, opacity: 0.6 });
     const glow = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.02, 8, 64), glowM); glow.rotation.x = Math.PI / 2; glow.position.y = 0.02; g.add(glow);
     const st = item.kind === 'hero'
       ? { id: 'hero', info: { title: p.name }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM }
-      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
-    addStation(g, st, MY);
+      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: my < 5 ? 0.22 : 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
+    addStation(g, st, my);
     updates.push((dt, t) => { glowM.opacity = near === st ? 0.95 : 0.35 + 0.15 * Math.sin(t * 1.6 + k); });
   });
 
