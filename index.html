@@ -759,7 +759,7 @@ const WING_PROJECTS = [
     stack: 'The birthday problem · hash tables · live QRNG bytes',
     links: [['Quantum V^', 'https://quantumv.dev/'], ['The withdrawn paper', 'https://quantumv.dev/docs/research/RESEARCH_PAPER_ENTROPY_HASH_MAPS']],
     theme: { bg: '#1a1406', fg: '#f1e6cf', accent: '#ffc24a' }, logo: null, art: s => birthdayArtCanvas(s),
-    floor: 'l3', pos: [3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the first of three spots in the wing, facing the lift
+    floor: 'l3', pos: [5.2, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the first of three spots on the south wall, facing the lift
   { id: 'flood', name: 'The Flood', kind: 'ds', inWing: true, wing: 'Platform',
     tagline: 'Same keys, two hash tables: only one can be aimed at.',
     desc: 'If anyone can compute your hash, they can choose keys that all land in one bucket, and every lookup has to walk one long chain. Hash with a secret random seed and the same keys spread like any others. Here the seed comes from the live stream, though any unpredictable source would do as well.',
@@ -773,7 +773,7 @@ const WING_PROJECTS = [
     stack: 'Hash flooding · universal hashing · a seed from the live QRNG',
     links: [['Quantum V^', 'https://quantumv.dev/']],
     theme: { bg: '#1a0808', fg: '#f1e6cf', accent: '#ff5a4e' }, logo: null, art: s => floodArtCanvas(s),
-    floor: 'l3', pos: [-3.6, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the second of three spots in the wing, facing the lift
+    floor: 'l3', pos: [-5.2, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the third of three spots on the south wall, facing the lift
   { id: 'grover', name: 'Grover Search', kind: 'ds', inWing: true, wing: 'Platform',
     tagline: 'Finding one item in eight, on a real quantum computer.',
     desc: 'Grover search finds a marked item in an unsorted list by interference: it turns amplitudes toward the answer instead of checking items one at a time. Here it searches eight items, first exactly in your browser, then as measured on ibm_kingston on 6 December 2026, for every possible marked item. It shows what today\'s chips already do, what limits them, and what has to improve before a quantum search beats a classical one.',
@@ -835,6 +835,22 @@ const WING_PROJECTS = [
     links: [['Today\'s close calls', 'https://quantumv.dev/sky'], ['CelesTrak', 'https://celestrak.org/'], ['Natural Earth (the map)', 'https://www.naturalearthdata.com/'], ['ESA: space debris', 'https://www.esa.int/Space_Safety/Space_Debris']],
     theme: { bg: '#050c1a', fg: '#f1e6cf', accent: '#7dd3fc' }, logo: null, art: s => skyArtCanvas(s),
     floor: 'l3', pos: [7.92, 3.1, 3.6], rotY: -Math.PI / 2, size: [3.3, 3.3] },   // the east wall, south of the lift and clear of the floor guide (which ends at z 0.3)
+  { id: 'listen', name: 'Listening In', kind: 'ds', inWing: true, wing: 'Platform',
+    tagline: 'Satellites talk: hear what volunteer ground stations recorded',
+    desc: 'Working satellites send telemetry, packets, Morse beacons and even pictures. SatNOGS is a network of volunteer ground stations around the world that record them and share the recordings. Here: where the stations are, the latest recordings with their waterfalls and sound, where each antenna pointed as the satellite passed over, and a log kept every 6 hours of which satellites are heard.',
+    modules: [
+      ['HEARD LATELY', 'The latest recordings SatNOGS stations made, with the waterfall of each signal and the sound itself.'],
+      ['THE NETWORK', 'Volunteer ground stations on every continent, each an antenna, a radio and a small computer, recording passes that anyone can schedule.'],
+      ['MOST HEARD', 'Which satellites the stations recorded most this week.'],
+      ['NEWLY HEARD', 'Satellites heard for the first time since this log began: often new launches still known by temporary names like OBJECT K.'],
+      ['GONE QUIET', 'Satellites heard on several days that then fell silent for 14 days. A hint, never proof: a satellite is only heard when someone schedules it.'],
+      ['EVERY 6 HOURS', 'Each run of the log adds a line: how many good recordings came in since the last one.'],
+      ['WHAT THE SOUNDS ARE', 'FSK and GMSK packets sound like a buzz or a hiss; CW beacons are Morse code; SSTV sends pictures line by line in a sweeping whistle; some satellites carry voice repeaters. Stations correct for Doppler as they record, so a steady band in the waterfall means the orbit was predicted well.'],
+      ['WHO ISN\'T HERE', 'Starlink and most commercial satellites: their links are encrypted and nobody schedules them. SatNOGS hears mostly amateur, university and science satellites. Data: SatNOGS Network (Libre Space Foundation), CC BY-SA 4.0.']],
+    stack: 'SatNOGS Network API · Web Audio (spectrum and pitch) · SGP4 (satellite.js) · Natural Earth',
+    links: [['SatNOGS Network', 'https://network.satnogs.org/'], ['Listening in, on /sky', 'https://quantumv.dev/sky#listening'], ['Libre Space Foundation', 'https://libre.space/'], ['Natural Earth (the map)', 'https://www.naturalearthdata.com/']],
+    theme: { bg: '#120c04', fg: '#f1e6cf', accent: '#fbbf24' }, logo: null, art: s => listenArtCanvas(s),
+    floor: 'l3', pos: [0, 3.1, 5.92], rotY: Math.PI, size: [3.3, 3.3] },   // the middle of the south wall, between the Birthday Table and the Flood
   { id: 'oidc', name: 'Recluda VPN', kind: 'oidc', inWing: true, wing: 'Recluda', tagline: 'VPN and sign-in approval with your biometric key',
     desc: 'The server behind Recluda, now a product of its own: Recluda Server, a self-hosted identity provider for VPN logins and sign-ins that installs on any Linux server with one command. A VPN asks over RADIUS, any app over OpenID Connect (the RFC 8628 device flow), and the person approves in the Recluda app on iPhone, iPad or Mac with a biometric key: a Secure Enclave signature unlocked by Face ID or Touch ID, with number matching. Notifications reach phones through Recluda\'s push relay on Cloudflare. A signed license or a 30-day trial.',
     modules: [
@@ -857,6 +873,7 @@ DRAW.grover = c => c.getContext('2d').drawImage(groverArtCanvas(), 0, 0, c.width
 DRAW.memory = c => c.getContext('2d').drawImage(memoryArtCanvas(), 0, 0, c.width, c.height);
 DRAW.shor = c => c.getContext('2d').drawImage(shorArtCanvas(), 0, 0, c.width, c.height);
 DRAW.sky = c => c.getContext('2d').drawImage(skyArtCanvas(), 0, 0, c.width, c.height);
+DRAW.listen = c => c.getContext('2d').drawImage(listenArtCanvas(), 0, 0, c.width, c.height);
 
 
 /* ---------- Environment textures ---------- */
@@ -951,7 +968,7 @@ const FLOORS = [
     annex: { x0: -17, x1: -8, z0: 0.6, z1: 9.9, h: 6, door: { z: 5.25, w: 2.4, h: 3.4 } },   // the AI Workers room, through a doorway in the west wall,
     annexE: { x0: 8, x1: 40, z0: -1.4, z1: 11.4, h: 6, door: { z: 5.0, w: 2.4, h: 3.4 } } },   // and across the lobby, the Entropy Room, through the east wall (on the light path to the lift, z 5)
   { id: 'l2', short: 'Apps', tag: 'L2', name: 'Apps', y: 10, h: 8, x0: -8, x1: 8, z0: -11, z1: 7, lightsZ: [3, -6], look: [0, 6.9, 0.06], hello: ['L2 · Apps.', 'KaizenDoku, STEADYWATCH™ HANDHELD and Recluda, all on the App Store.'] },
-  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table and the Flood; on the west wall, Shor, Grover and One Memory, Two Ways; by the lift, A Crowded Sky.'] },
+  { id: 'l3', short: 'Platform', tag: 'L3', name: 'Platform Wing', y: 18, h: 8, x0: -8, x1: 8, z0: -11, z1: 6, lightsZ: [-6], look: [0, -4, 0.1], hello: ['L3 · The Platform Wing.', 'Randomness and data: the Birthday Table and the Flood, with Listening In between them; on the west wall, Shor, Grover and One Memory, Two Ways; by the lift, A Crowded Sky.'] },
   { id: 'l4', short: 'Office', tag: 'L4', name: "Builder's Office", y: 26, h: 6, x0: -8, x1: 8, z0: -8, z1: 4, lightsZ: [-2], look: [0, 3.86, 0.05], hello: ["L4 · The builder's office.", 'Step through the glass door for the Resume.'] }];
 const FI = Object.fromEntries(FLOORS.map((F, i) => [F.id, i]));
 // L4's south wall, as you face it: Vee's Nesting Station and reception, her user manual and 'How Vee works' in one
@@ -1843,6 +1860,8 @@ function skySatnogs() {
   if (SKY_SAT.loading) return; SKY_SAT.loading = true;
   fetch('https://vee.quantumv.dev/satnogs/recent').then(r => r.json()).then(j => { SKY_SAT.list = (j.observations || []).filter(o => o.audio); }).catch(() => { SKY_SAT.list = []; });
 }
+// the current recording's waterfall image, loaded once per recording (the card and the listening room's wall share it)
+function skySatImg(o) { if (SKY_SAT.imgFor === o.id) return; SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
 function skyCardCanvas(p, title, live) { const c = mk(1024, 640); live.title = title; live.draw(c.getContext('2d'), p); return c; }
 // the common frame: product line, title, accent bar, one short line; returns where the live content starts
 function skyCardBase(g, p, title, line) {
@@ -1863,14 +1882,14 @@ const SKY_CARDS = {
     // SatNOGS stations correct for Doppler as they record, so a steady band means the station predicted the orbit well.
     fast: () => !!(SKY_SAT.audio && !SKY_SAT.audio.paused),
     draw(g, p) {
-      const y = skyCardBase(g, p, this.title, 'Radar and telescopes find debris from outside. Working satellites also talk: volunteer ground stations record them. Heard lately:');
+      const y = skyCardBase(g, p, this.title, this.intro || 'Radar and telescopes find debris from outside. Working satellites also talk: volunteer ground stations record them. Heard lately:');
       const L = SKY_SAT.list; if (!L) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('Tuning in…', 56, y + 40); return; }
       if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('SatNOGS is quiet right now.', 56, y + 40); return; }
       const playing = this.fast();
       // rotates by itself unless a visitor stepped in the last minute
       if (!playing && performance.now() - SKY_SAT.t > 9000 && performance.now() - (SKY_SAT.manual || -1e9) > 60000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
       const o = L[SKY_SAT.k];
-      if (SKY_SAT.imgFor !== o.id) { SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
+      skySatImg(o);
       // the waterfall, the whole pass squeezed into a square (frequency across, time down), with a playhead while it plays
       g.fillStyle = '#05070b'; g.fillRect(56, y, 300, 300);
       if (SKY_SAT.img) g.drawImage(SKY_SAT.img, 0, 0, SKY_SAT.img.width, SKY_SAT.img.height, 56, y, 300, 300);
@@ -1995,6 +2014,63 @@ const SKY_CARDS = {
       g.fillStyle = '#6b7489'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText('So real warnings use better data and each orbit\'s uncertainty; this screens, it doesn\'t predict.', 56, y + 250);
     } },
 };
+/* Listening In (L3, 2026-12-25): the screens around the room. 'Heard lately' is the same player as A Crowded Sky's
+   "How they're found" (spectrum, tuner, slow-down, Q / R to step); the rest read the radio log (/radio.json, every 6 hours). */
+const listenWeek = days => Object.entries(days || {}).filter(([d]) => Date.parse(d) + 864e5 > Date.now() - 7 * 864e5).reduce((n, [, c]) => n + c, 0);
+const listenAgo = iso => { const h = (Date.now() - Date.parse(iso)) / 3600e3; return h < 1 ? 'within the hour' : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`; };
+const listenName = s => String(s || '').replace(/[^A-Za-z0-9 '-]/g, ' ').replace(/\s+/g, ' ').trim();
+function listenBars(g, rows, y, color) {   // name, value, note: bars scaled to the largest
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  rows.forEach(([name, v, note], i) => {
+    const yy = y + i * 46;
+    g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText(name.slice(0, 22), 56, yy + 24);
+    g.fillStyle = color; g.fillRect(420, yy + 4, 380 * v / max, 26);
+    g.fillStyle = '#f1e6cf'; g.font = '600 26px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.fillText(skyN(v), 968, yy + 26); g.textAlign = 'left';
+    if (note) { g.fillStyle = '#6b7489'; g.font = '20px "IBM Plex Mono", monospace'; g.fillText(note, 420 + 380 * v / max + 10, yy + 24); }
+  });
+}
+function listenWait(g, y, R) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText(R === undefined ? 'Tuning in…' : 'The radio log could not be loaded.', 56, y + 40); }
+const LISTEN_CARDS = {
+  'HEARD LATELY': Object.assign(Object.create(SKY_CARDS["HOW THEY'RE FOUND"]), { intro: 'The latest recordings from volunteer ground stations. While one plays: its spectrum, its pitch, and slow it down.' }),
+  'THE NETWORK': { draw(g, p) {
+    const y = skyCardBase(g, p, this.title, 'Volunteer ground stations that recorded a good pass this week. Busiest:'), R = SKYD.radio;
+    if (!R) return listenWait(g, y, R);
+    const st = Object.values(R.stations || {}).map(s2 => [listenName(s2.name) || 'a station', listenWeek(s2.days)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    g.fillStyle = '#f1e6cf'; g.font = '64px "Young Serif", Georgia, serif'; g.fillText(skyN(R.week.stations), 56, y + 44); const nw = g.measureText(skyN(R.week.stations)).width;
+    g.fillStyle = '#8e99b0'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText(`stations · ${skyN(R.week.obs)} good recordings this week`, 56 + nw + 18, y + 40);
+    if (st.length) listenBars(g, st.slice(0, 5), y + 70, p.theme.accent);
+    else { g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif'; g.fillText('The station table fills in with the next runs of the log.', 56, y + 110); }
+  } },
+  'MOST HEARD': { draw(g, p) {
+    const y = skyCardBase(g, p, this.title, 'Good recordings of each satellite this week, and by how many stations:'), R = SKYD.radio;
+    if (!R) return listenWait(g, y, R);
+    const top = Object.values(R.sats).map(s2 => [s2.name, listenWeek(s2.days), `${Object.keys(s2.st).length} st.`]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    listenBars(g, top, y, p.theme.accent);
+  } },
+  'NEWLY HEARD': { draw(g, p) {
+    const y = skyCardBase(g, p, this.title, 'Heard for the first time since this log began:'), R = SKYD.radio;
+    if (!R) return listenWait(g, y, R);
+    const L = R.newly.slice().reverse().slice(0, 6);
+    if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '28px "IBM Plex Sans", sans-serif'; wrapText(g, `None yet. The log began ${R.since.slice(0, 10)}; a satellite appears here the first time it is heard after that, often a new launch.`, 56, y + 30, 912, 38); return; }
+    L.forEach((e, i) => { g.fillStyle = '#f1e6cf'; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText(e.name.slice(0, 26), 56, y + 30 + i * 46); g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif'; g.textAlign = 'right'; g.fillText(listenAgo(e.at), 968, y + 30 + i * 46); g.textAlign = 'left'; });
+  } },
+  'GONE QUIET': { draw(g, p) {
+    const y = skyCardBase(g, p, this.title, 'Heard on 3 or more days, then silent for 14. A hint, never proof:'), R = SKYD.radio;
+    if (!R) return listenWait(g, y, R);
+    const L = R.quiet.slice().reverse().slice(0, 6);
+    if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '28px "IBM Plex Sans", sans-serif'; wrapText(g, `None yet. This needs at least two weeks of log (it began ${R.since.slice(0, 10)}). A satellite is only heard when a volunteer schedules it, so silence can just mean no one listened.`, 56, y + 30, 912, 38); return; }
+    L.forEach((e, i) => { g.fillStyle = '#f1e6cf'; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText(e.name.slice(0, 26), 56, y + 30 + i * 46); g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif'; g.textAlign = 'right'; g.fillText('last ' + e.last.slice(0, 10), 968, y + 30 + i * 46); g.textAlign = 'left'; });
+  } },
+  'EVERY 6 HOURS': { draw(g, p) {
+    const y = skyCardBase(g, p, this.title, 'Good recordings that came in during each run of the log (newest on the right):'), R = SKYD.radio;
+    if (!R) return listenWait(g, y, R);
+    const H = R.history.slice(-28), max = Math.max(1, ...H.map(r => r.obs)), bw = Math.min(60, 900 / Math.max(1, H.length));
+    H.forEach((r, i) => { const h = 240 * r.obs / max; g.fillStyle = p.theme.accent; g.fillRect(60 + i * bw, y + 260 - h, bw - 6, h); });
+    g.fillStyle = '#6b7489'; g.font = '22px "IBM Plex Mono", monospace';
+    g.fillText(H.length ? H[0].at.slice(5, 16).replace('T', ' ') : '', 60, y + 296); g.textAlign = 'right'; g.fillText(H.length ? `${H[H.length - 1].at.slice(5, 16).replace('T', ' ')} UTC · max ${skyN(max)}` : '', 968, y + 296); g.textAlign = 'left';
+    if (H.length < 3) { g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif'; g.fillText('The log is new: a bar is added every 6 hours.', 300, y + 120); }
+  } },
+};
 let SKY_UI = null, SKY_API = null, SKY_FIND = null;   // SKY_API: the open sky world's locate(); SKY_FIND: a craft to find once it has loaded ({ name, say })
 try { const f = new URLSearchParams(location.search).get('find'); if (f) SKY_FIND = { name: f.slice(0, 40), say: true }; } catch (e) {}
 function skyUI() {
@@ -2011,7 +2087,7 @@ function skyUI() {
   document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'skyUI'; root.innerHTML = '<div class="labs"></div><div class="sky-card" hidden></div>'; document.body.appendChild(root);
   SKY_UI = { root, labs: root.querySelector('.labs'), card: root.querySelector('.sky-card') };
-  setInterval(() => { if (!world || world.pt.p.id !== 'sky') { root.hidden = true; if (SKY_SAT.audio && !SKY_SAT.audio.paused) SKY_SAT.audio.pause(); } }, 400);   // another world, or the hall: hide the names, stop any recording
+  setInterval(() => { if (!world || world.pt.p.id !== 'sky') root.hidden = true; if ((!world || !['sky', 'listen'].includes(world.pt.p.id)) && SKY_SAT.audio && !SKY_SAT.audio.paused) SKY_SAT.audio.pause(); }, 400);   // another world, or the hall: hide the names; outside the two radio worlds, stop any recording
   return SKY_UI;
 }
 const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
@@ -2596,7 +2672,157 @@ function skyArtCanvas(size = 1024) {
   return c;
 }
 
-const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'], shor: [shorSculpture, 'The run'], sky: [skySculpture, 'The sky'] };
+/* Listening In's centrepiece (2026-12-25): a map of the SatNOGS ground stations (Natural Earth land), a waterfall wall for the
+   current recording, and a dish between them that points where that station's antenna pointed: the satellite's direction from the
+   station, computed from the public catalog (SGP4) for the moment of the recording you're hearing. On the map, the satellite's path
+   during the pass and a line from the station to it. Not playing, the pass replays on a loop. Recordings and the radio log come
+   from SatNOGS (CC BY-SA 4.0) through vee.quantumv.dev and hall.quantumv.dev/radio.json. */
+function listenSculpture(P) {
+  return (g, updates) => {
+    const AMB = '#fbbf24', AMB3 = 0xfbbf24, PL = SKY_CARDS["HOW THEY'RE FOUND"];
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x3a3428, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: AMB3 })); edge.position.set(0, 0.5, 0.51); g.add(edge);
+    const cap = textSprite([['LISTENING IN', '600 34px "IBM Plex Mono", monospace', AMB], ['WHERE THE STATIONS ARE · WHAT THEY HEARD · WHERE THE ANTENNA POINTED', '24px "IBM Plex Mono", monospace', '#a9b3c6']], 1600, 110, 5.6);
+    cap.position.y = 4.15; g.add(cap);
+    const bezelM = new THREE.MeshStandardMaterial({ color: 0x141218, metalness: 0.3, roughness: 0.5 });
+    const panel = (cw, ch, w, h, x, y) => {
+      const c = mk(cw, ch), tex = new THREE.CanvasTexture(c); tex.anisotropy = 8;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.1), bezelM); back.position.set(x, y, -0.05); g.add(back);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, 0.01); g.add(m);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, y - h / 2 - 0.5, 0.12), bezelM); leg.position.set(x, 0.5 + (y - h / 2 - 0.5) / 2, -0.05); g.add(leg);
+      return { c, g2: c.getContext('2d'), tex };
+    };
+    const MAP = panel(2048, 1024, 3.8, 1.9, -1.5, 2.2), WF = panel(512, 928, 1.5, 2.72, 2.4, 2.16);
+    // the dish: a yoke that turns to the azimuth (north is away from you, east to your right) and a bowl that tilts to the elevation
+    const dish = new THREE.Group(); dish.position.set(0.85, 0.5, 0.15); g.add(dish);
+    const metal = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, metalness: 0.55, roughness: 0.35, side: THREE.DoubleSide });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.7, 16), bezelM); post.position.y = 0.35; dish.add(post);
+    const yoke = new THREE.Group(); yoke.position.y = 0.72; dish.add(yoke);
+    const bowl = new THREE.Group(); yoke.add(bowl);
+    const prof = []; for (let i = 0; i <= 16; i++) { const r = 0.34 * i / 16; prof.push(new THREE.Vector2(r, r * r / (4 * 0.16))); }
+    const dishM = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), metal); bowl.add(dishM);
+    const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), bezelM); feed.position.y = 0.09; bowl.add(feed);
+    const feedTip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), new THREE.MeshBasicMaterial({ color: AMB3 })); feedTip.position.y = 0.17; bowl.add(feedTip);
+    const beamGeo = new THREE.CylinderGeometry(0.004, 0.004, 1, 6); beamGeo.translate(0, 0.5, 0);
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: AMB3, transparent: true, opacity: 0.5 })); beam.scale.y = 0.8; bowl.add(beam);
+    const nTag = textSprite([['N', '600 40px "IBM Plex Mono", monospace', '#a9b3c6']], 64, 64, 0.16); nTag.position.set(0, 0.06, -0.42); dish.add(nTag);
+    const dishQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), dirV = new THREE.Vector3();
+    // the map's base (land, grid), painted once the Natural Earth file is in
+    const W = 2048, H = 1024, X = lon => (lon + 180) / 360 * W, Y = lat => (90 - lat) / 180 * H;
+    const base = mk(W, H), bx = base.getContext('2d'); let painted = false;
+    function paintBase() {
+      bx.fillStyle = '#0b0a10'; bx.fillRect(0, 0, W, H);
+      bx.strokeStyle = 'rgba(251,191,36,0.08)'; bx.lineWidth = 2;
+      for (let lat = -60; lat <= 60; lat += 30) { bx.beginPath(); bx.moveTo(0, Y(lat)); bx.lineTo(W, Y(lat)); bx.stroke(); }
+      for (let lon = -150; lon <= 150; lon += 30) { bx.beginPath(); bx.moveTo(X(lon), 0); bx.lineTo(X(lon), H); bx.stroke(); }
+      const map = SKYD.world; if (!map) return;
+      const trace = ring => { for (let k = 0; k < ring.length; k += 2) { const x = X(ring[k]), y = Y(ring[k + 1]); k ? bx.lineTo(x, y) : bx.moveTo(x, y); } bx.closePath(); };
+      bx.fillStyle = '#2a2432'; bx.beginPath(); for (const [, polys] of map.countries) for (const p2 of polys) for (const ring of p2) trace(ring); bx.fill('evenodd');
+      bx.strokeStyle = 'rgba(241,230,207,0.14)'; bx.lineWidth = 1.2; for (const [, polys] of map.countries) for (const p2 of polys) { bx.beginPath(); trace(p2[0]); bx.stroke(); }
+      painted = true;
+    }
+    paintBase();
+    // the current recording's pass: the satellite's track over the ground and its direction from the station, from the catalog
+    let passFor = -1, pass = null;
+    function passOf(o) {
+      if (passFor === o.id) return pass; passFor = o.id; pass = null;
+      const D = SKYD.data, sat = window.satellite; if (!D || !sat || !Number.isFinite(o.lat)) return pass;
+      const i = D.meta.findIndex(m => m.norad === o.norad); if (i < 0) { pass = { missing: true }; return pass; }
+      const rec = D.recs[i], t0 = Date.parse(o.start), t1 = Date.parse(o.end), obs = { latitude: o.lat * Math.PI / 180, longitude: o.lng * Math.PI / 180, height: 0.2 }, pts = [];
+      for (let k = 0; k <= 80; k++) {
+        const d = new Date(t0 + (t1 - t0) * k / 80), pv = sat.propagate(rec, d); if (!pv || !pv.position) continue;
+        const gm = sat.gstime(d), gd = sat.eciToGeodetic(pv.position, gm), la = sat.ecfToLookAngles(obs, sat.eciToEcf(pv.position, gm));
+        pts.push({ f: k / 80, lat: gd.latitude * 180 / Math.PI, lon: gd.longitude * 180 / Math.PI, az: la.azimuth, el: la.elevation });
+      }
+      pass = pts.length > 2 ? { pts } : { missing: true }; return pass;
+    }
+    const at = (ps, f) => { const k = Math.min(ps.length - 2, Math.floor(f * (ps.length - 1))), u = f * (ps.length - 1) - k, a = ps[k], b = ps[k + 1]; let dl = b.lon - a.lon; if (dl > 180) dl -= 360; if (dl < -180) dl += 360; let daz = b.az - a.az; if (daz > Math.PI) daz -= 2 * Math.PI; if (daz < -Math.PI) daz += 2 * Math.PI; return { lat: a.lat + (b.lat - a.lat) * u, lon: ((a.lon + dl * u + 540) % 360) - 180, az: a.az + daz * u, el: a.el + (b.el - a.el) * u }; };
+    function drawMap(o, f, playing, t) {
+      const x = MAP.g2, R = SKYD.radio;
+      if (!painted && SKYD.world) paintBase();
+      x.drawImage(base, 0, 0);
+      // every station that recorded this week: bigger for more recordings, brighter for more recent
+      const st = R && R.stations ? Object.values(R.stations).filter(s2 => s2.lat !== null) : [];
+      for (const s2 of st) { const n = listenWeek(s2.days); if (!n) continue; const h = (Date.now() - Date.parse(s2.last)) / 3600e3; x.fillStyle = `rgba(251,191,36,${h < 6 ? 0.9 : h < 48 ? 0.55 : 0.3})`; x.beginPath(); x.arc(X(s2.lng), Y(s2.lat), 4 + Math.sqrt(n) * 1.6, 0, Math.PI * 2); x.fill(); }
+      // the latest recordings' stations
+      for (const r of SKY_SAT.list || []) if (Number.isFinite(r.lat)) { x.strokeStyle = 'rgba(255,255,255,0.75)'; x.lineWidth = 3; x.beginPath(); x.arc(X(r.lng), Y(r.lat), 11, 0, Math.PI * 2); x.stroke(); }
+      x.font = '600 34px "IBM Plex Mono", monospace'; x.fillStyle = AMB; x.textAlign = 'left';
+      x.fillText(`THE NETWORK · ${R ? skyN(R.week.stations) + ' STATIONS THIS WEEK' : 'TUNING IN…'}`, 40, 60);
+      x.font = '24px "IBM Plex Sans", sans-serif'; x.fillStyle = '#a9b3c6';
+      x.fillText(st.length ? 'Amber: stations that recorded a good pass this week (bigger: more recordings; brighter: more recent). White rings: the latest recordings.' : 'White rings: the stations behind the latest recordings. Every station heard this week appears as the log fills in.', 40, 98);
+      if (!o) return;
+      const sx = X(o.lng), sy = Y(o.lat), ps = passOf(o);
+      if (ps && ps.pts) {
+        x.strokeStyle = 'rgba(125,211,252,0.85)'; x.lineWidth = 4; x.beginPath(); let lx = null;
+        for (const q of ps.pts) { const qx = X(q.lon), qy = Y(q.lat); if (lx === null || Math.abs(qx - lx) > W / 2) x.moveTo(qx, qy); else x.lineTo(qx, qy); lx = qx; } x.stroke();
+        const c = at(ps.pts, f), cx2 = X(c.lon), cy2 = Y(c.lat);
+        if (Math.abs(cx2 - sx) < W / 2) { x.setLineDash([10, 10]); x.strokeStyle = 'rgba(251,191,36,0.9)'; x.lineWidth = 3; x.beginPath(); x.moveTo(sx, sy); x.lineTo(cx2, cy2); x.stroke(); x.setLineDash([]); }
+        x.fillStyle = '#7dd3fc'; x.beginPath(); x.arc(cx2, cy2, 12, 0, Math.PI * 2); x.fill();
+      }
+      const pr = 16 + 10 * Math.abs(Math.sin(t * 3)); x.strokeStyle = AMB; x.lineWidth = 4; x.beginPath(); x.arc(sx, sy, pr, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(sx, sy, 7, 0, Math.PI * 2); x.fill();
+      // the caption, bottom left
+      x.fillStyle = 'rgba(11,10,16,0.85)'; x.fillRect(30, H - 170, 1300, 140);
+      x.fillStyle = '#f1e6cf'; x.font = '600 40px "IBM Plex Mono", monospace'; x.fillText(`${o.name.slice(0, 22)} heard by ${listenName(o.station).slice(0, 26) || 'a ground station'}`, 50, H - 118);
+      x.fillStyle = '#a9b3c6'; x.font = '28px "IBM Plex Sans", sans-serif';
+      x.fillText(ps && ps.pts ? `Blue: its path during the recording${playing ? ', in step with what you hear' : ', replayed'}. Dashed: the radio link. The dish points the same way.` : ps && ps.missing ? 'This satellite is not in the public catalog yet (often a new launch), so its path is not drawn.' : 'Loading the catalog for its path…', 50, H - 70);
+      x.textAlign = 'right'; x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Mono", monospace'; x.fillText('SatNOGS · CC BY-SA 4.0 · Map: Natural Earth · Orbits: CelesTrak', W - 30, H - 24); x.textAlign = 'left';
+      return ps && ps.pts ? at(ps.pts, f) : null;
+    }
+    function drawWF(o, f, playing) {
+      const x = WF.g2, w = 512, h = 928;
+      x.fillStyle = '#0b0a10'; x.fillRect(0, 0, w, h);
+      x.fillStyle = AMB; x.font = '600 26px "IBM Plex Mono", monospace'; x.fillText('THE WATERFALL', 24, 44);
+      if (!o) { x.fillStyle = '#8e99b0'; x.font = '24px "IBM Plex Sans", sans-serif'; x.fillText('Tuning in…', 24, 90); return; }
+      skySatImg(o);
+      x.fillStyle = '#f1e6cf'; x.font = '600 28px "IBM Plex Mono", monospace'; x.fillText(o.name.slice(0, 22), 24, 84);
+      x.fillStyle = '#a9b3c6'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText(`${(o.freq / 1e6).toFixed(3)} MHz · ${String(o.mode || '').slice(0, 18)}`, 24, 116);
+      const IX = 24, IY = 136, IW = 464, IH = 660;
+      x.fillStyle = '#05070b'; x.fillRect(IX, IY, IW, IH);
+      if (SKY_SAT.img) x.drawImage(SKY_SAT.img, 0, 0, SKY_SAT.img.width, SKY_SAT.img.height, IX, IY, IW, IH);
+      else { x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText('loading the waterfall…', IX + 20, IY + 40); }
+      if (playing) { x.fillStyle = '#5ff0ff'; x.fillRect(IX, IY + IH * f - 2, IW, 4); }
+      x.strokeStyle = 'rgba(251,191,36,0.45)'; x.lineWidth = 2; x.strokeRect(IX, IY, IW, IH);
+      x.fillStyle = '#8e99b0'; x.font = '20px "IBM Plex Mono", monospace'; x.fillText('frequency →', IX, IY + IH + 28); x.textAlign = 'right'; x.fillText('time ↓', IX + IW, IY + IH + 28); x.textAlign = 'left';
+      x.fillStyle = '#7dd3fc'; x.font = '600 22px "IBM Plex Mono", monospace';
+      x.fillText(playing ? PL.verb().toUpperCase() + `: ${touchUI ? 'TAP' : 'E'}` : `${touchUI ? 'TAP' : 'E'}: HEAR IT · Q ‹  › R`, IX, h - 56);
+      x.fillStyle = '#6b7489'; x.font = '20px "IBM Plex Sans", sans-serif'; x.fillText(`recording ${SKY_SAT.k + 1} of ${(SKY_SAT.list || []).length} · ${listenAgo(o.end)}`, IX, h - 24);
+    }
+    let acc = 1, wfAcc = 1;
+    updates.push((dt, t) => {
+      const L = SKY_SAT.list, o = L && L.length ? L[SKY_SAT.k % L.length] : null, A2 = SKY_SAT.audio, playing = !!(A2 && !A2.paused);
+      const f = playing && A2.duration ? A2.currentTime / A2.duration : (t / 24) % 1;
+      acc += dt; wfAcc += dt;
+      if (acc > (playing ? 0.1 : 0.2)) { acc = 0; const c = drawMap(o, f, playing, t); MAP.tex.needsUpdate = true;
+        if (c) { const el = Math.max(0, c.el); dirV.set(Math.sin(c.az) * Math.cos(el), Math.sin(el), -Math.cos(c.az) * Math.cos(el)); dishQ.setFromUnitVectors(UP, dirV); } else dishQ.setFromUnitVectors(UP, dirV.set(0, 0.7, 0.71).normalize()); }
+      if (wfAcc > (playing ? 0.08 : 1)) { wfAcc = 0; drawWF(o, f, playing); WF.tex.needsUpdate = true; }
+      bowl.quaternion.slerp(dishQ, Math.min(1, dt * 4));
+      feedTip.material.color.setHex(playing && Math.sin(t * 12) > 0 ? 0xffffff : AMB3);
+    });
+    skyLoad(() => { passFor = -1; if (SKYD.world && !painted) paintBase(); });
+    return { act: () => PL.act(), actVerb: () => PL.verb(), step: d => PL.step(d) };
+  };
+}
+// the painting: a waterfall, with one satellite's signal running down it, and the title
+function listenArtCanvas(size = 1024) {
+  const c = mk(size, size), g = c.getContext('2d'), k = size / 1024;
+  g.fillStyle = '#0b0a10'; g.fillRect(0, 0, size, size);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const x0 = 160 * k, w = 704 * k, y0 = 110 * k, h = 600 * k;
+  for (let y = 0; y < h; y += 4 * k) for (let x = 0; x < w; x += 4 * k) { const v = rnd() * 0.35; g.fillStyle = `rgba(${40 + v * 120 | 0},${30 + v * 60 | 0},${70 + v * 140 | 0},1)`; g.fillRect(x0 + x, y0 + y, 4 * k, 4 * k); }
+  for (let y = 0; y < h; y += 2 * k) {   // the signal: a band that drifts a little, with bursts of packets beside it
+    const cx = x0 + w * 0.48 + Math.sin(y / (90 * k)) * 10 * k;
+    g.fillStyle = 'rgba(251,191,36,0.95)'; g.fillRect(cx - 5 * k, y0 + y, 10 * k, 2 * k);
+    if ((y / (2 * k)) % 40 < 14) { g.fillStyle = 'rgba(255,240,180,0.55)'; g.fillRect(cx - 40 * k, y0 + y, 80 * k, 2 * k); }
+  }
+  g.strokeStyle = 'rgba(251,191,36,0.5)'; g.lineWidth = 3 * k; g.strokeRect(x0, y0, w, h);
+  g.textAlign = 'center';
+  g.fillStyle = '#f1e6cf'; g.font = `${size * 0.075}px "Young Serif", Georgia, serif`; g.fillText('Listening In', size / 2, size * 0.86);
+  g.fillStyle = '#fbbf24'; g.font = `600 ${size * 0.032}px "IBM Plex Mono", monospace`; g.fillText('VOLUNTEER GROUND STATIONS · LIVE RECORDINGS', size / 2, size * 0.92);
+  return c;
+}
+
+const WING_SCULPTURES = { birthday: [birthdaySculpture, 'The table'], flood: [floodSculpture, 'The tables'], grover: [groverSculpture, 'The search'], memory: [memorySculpture, 'The memory'], shor: [shorSculpture, 'The run'], sky: [skySculpture, 'The sky'], listen: [listenSculpture, 'The network'] };
 for (const P of WING_PROJECTS) { const [make, title] = WING_SCULPTURES[P.id] || [oidcSculpture, 'Live sign-in']; P.sculpture = make(P); P.coreTitle = title; }
 
 /* ---------- Cryostat ----------
@@ -8069,7 +8295,7 @@ function updateKiosk(dt, t) {
 
 // What this visitor has seen, kept in their own browser only
 const VISIT_KEY = 'quantum-hall-visit';
-const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'shor', 'sky', 'oidc', 'about', 'vee'];
+const WORLD_IDS = ['kaizendoku', 'handheld', 'recluda', 'platform', 'birthday', 'flood', 'grover', 'memory', 'shor', 'sky', 'listen', 'oidc', 'about', 'vee'];
 const WORLD_NAMES = { kaizendoku: 'KaizenDoku', handheld: 'STEADYWATCH™ HANDHELD', recluda: 'Recluda', platform: 'Quantum V^ EaaS', birthday: 'the Birthday Table', flood: 'the Flood', grover: 'Grover Search', memory: 'One Memory, Two Ways', shor: "Shor's Algorithm", sky: 'A Crowded Sky', oidc: 'Recluda VPN', about: "the builder's office", vee: "Vee's world" };
 const visit = (() => {
   let d = { seen: [], visits: 0, last: 0 };
@@ -8179,7 +8405,7 @@ function hallTourStops() {
   if (GHZ.stop) stops.push({ ...GHZ.stop, line: 'How many qubits can share one state?', sub: 'Certified entanglement of up to 20 qubits on ibm_kingston, population and coherence both measured.' });
   stops.push({ ...MEAS_STOP, line: 'The measurement record.', sub: '1,024 real shots from one public job on ibm_marrakesh, in the order they were measured.' });
   stops.push({ ...wingStop, line: 'L3 · The Platform Wing.', sub: 'The column of light ends in the byte tree: every eight bits that arrive walk one path to one of 256 leaves.' });
-  for (const id of ['shor', 'grover', 'memory', 'birthday', 'flood', 'sky']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
+  for (const id of ['shor', 'grover', 'memory', 'birthday', 'listen', 'flood', 'sky']) { const pt = P(id); if (pt) stops.push({ floor: pt.floor, center: pt.center, normal: pt.normal, standOff: 4, pitch: 0.18, line: pt.p.name, sub: `${pt.p.tagline} Step inside to watch.` }); }
   if (PLATFORM_WALL.stop) stops.push({ ...PLATFORM_WALL.stop, line: 'Eight qubits, one byte.', sub: 'The same public shots, replayed on eight qubits. The service on the right is what that hardware seeded.' });
   stops.push({ ...RACK_STOP, standOff: 4.4, line: 'B2 · Recluda.', sub: 'The server room. Recluda Server runs on any Linux server, or a Raspberry Pi.' });
   stops.push({ ...SIGNIN_STOP, line: 'A VPN sign-in, on a loop.', sub: 'The VPN asks the rack, the push relay reaches the phone, Face ID approves.' });
@@ -9425,10 +9651,10 @@ function buildProductWorld(p) {
   const row = p.modules.map(([title, text], i) => ({ kind: 'module', title, text, i }));
   row.splice(Math.floor(row.length / 2), 0, { kind: 'hero' });
   const n = row.length, mStep = n > 5 ? 21 : 24, MR = 11, MW = n > 5 ? 3.5 : 4.2, MH = MW * 0.625, MY = 6.0;
-  const LOW = p.id === 'sky';   // A Crowded Sky has no website screen in front, so its cards sit lower, easier to read
+  const LOW = p.id === 'sky' || p.id === 'listen';   // A Crowded Sky has no website screen in front, so its cards sit lower, easier to read
   row.forEach((item, k) => {
     const g = place((k - (n - 1) / 2) * mStep, MR);
-    const live = item.kind === 'module' && p.id === 'sky' ? SKY_CARDS[item.title] : null;   // A Crowded Sky's screens show live data
+    const live = item.kind === 'module' ? ({ sky: SKY_CARDS, listen: LISTEN_CARDS }[p.id] || {})[item.title] || null : null;   // A Crowded Sky's screens show live data
     const canvas = item.kind === 'hero' ? productHeroCanvas(p) : live ? skyCardCanvas(p, item.title, live) : productScreenCanvas(p, item.title, item.text);
     const my = LOW && item.kind === 'module' ? 1.9 : MY;   // eye level (the visitor's eye is at 1.7 m)
     const scr = display(canvas, MW, MH); scr.position.y = my; g.add(scr);
@@ -10356,7 +10582,7 @@ function veeDestination(id) {
   const P = pid => paintings.find(p => p.p.id === pid), stand = (pt, standOff = 4) => pt && { exhibit: true, floor: pt.floor, center: pt.center, normal: pt.normal, standOff, pitch: 0.15 };
   const plat = P('platform');
   switch (id) {
-    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'shor': case 'sky': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
+    case 'kaizendoku': case 'handheld': case 'recluda': case 'platform': case 'birthday': case 'flood': case 'grover': case 'memory': case 'shor': case 'sky': case 'listen': case 'oidc': return stand(P(id), id === 'platform' ? 4.6 : 4);
     case 'office': return kiosk && stand(kiosk.pt, 3.2);
     case 'reception': { const r = hallActs.find(a => a.id === 'dock'); return r && stand(r, 4.6); }   // her reception, in front of the office
     case 'lobby': return plat && { exhibit: true, floor: FI.l1, center: plat.center, normal: plat.normal, standOff: START.pos.z - plat.center.z, pitch: 0.05 };
