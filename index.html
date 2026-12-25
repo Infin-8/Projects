@@ -840,7 +840,7 @@ const WING_PROJECTS = [
     tagline: 'Satellites talk: hear what volunteer ground stations recorded',
     desc: 'Working satellites send telemetry, packets, Morse beacons and even pictures. SatNOGS is a network of volunteer ground stations around the world that record them and share the recordings. Here: where the stations are, the latest recordings with their waterfalls and sound, where each antenna pointed as the satellite passed over, and a log kept every 6 hours of which satellites are heard.',
     modules: [
-      ['HEARD LATELY', 'The latest recordings SatNOGS stations made, with the waterfall of each signal and the sound itself.'],
+      ['HEARD LATELY', 'The latest recordings SatNOGS stations made, with the waterfall of each signal and the sound itself. Morse beacons are read as they play, letter by letter.'],
       ['THE NETWORK', 'Volunteer ground stations on every continent, each an antenna, a radio and a small computer, recording passes that anyone can schedule.'],
       ['MOST HEARD', 'Which satellites the stations recorded most this week.'],
       ['NEWLY HEARD', 'Satellites heard for the first time since this log began: often new launches still known by temporary names like OBJECT K.'],
@@ -1882,6 +1882,34 @@ function skyTuner() {
   }, 1000 / T.READINGS_PER_SECOND);
 }
 function skySatImg(o) { if (SKY_SAT.imgFor === o.id) return; SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
+/* Morse beacons, read as they play (2026-12-25): when a CW recording starts, the page fetches it, resamples it to 12 kHz and hands
+   it to sat-decode.js in a Web Worker (assets/sat-decode-worker.js), so the hall keeps moving; each letter then appears when the
+   sound reaches it. One result is kept per recording. A recording too faint to read says so: nothing is guessed. */
+const SKY_MORSE = {};
+function skyMorse(o) {
+  if (!o || !/^CW/i.test(String(o.mode || '')) || SKY_MORSE[o.id]) return;
+  const M = SKY_MORSE[o.id] = { state: 'reading' }, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC || !window.Worker) { M.state = 'failed'; return; }
+  if (!SKY_SAT.morseW) {
+    SKY_SAT.morseW = new Worker('assets/sat-decode-worker.js');
+    SKY_SAT.morseW.onmessage = e => { const m = SKY_MORSE[e.data.id]; if (m) { m.r = e.data.r; m.state = e.data.r && e.data.r.ok ? 'done' : 'none'; } };
+    SKY_SAT.morseW.onerror = () => { for (const k in SKY_MORSE) if (SKY_MORSE[k].state === 'reading') SKY_MORSE[k].state = 'failed'; };
+  }
+  fetch(o.audio).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    .then(b => new Promise((ok, no) => { const pr = new OAC(1, 12000, 12000).decodeAudioData(b, ok, no); if (pr && pr.catch) pr.catch(no); }))
+    .then(ab => { const x = new Float32Array(ab.getChannelData(0)); SKY_SAT.morseW.postMessage({ id: o.id, x, sr: ab.sampleRate }, [x.buffer]); })
+    .catch(() => { M.state = 'failed'; });
+}
+// what to show for a recording's Morse: a heading and the letters heard so far (all of them when it isn't playing), or why not
+function skyMorseText(o, A2, playing) {
+  const M = o && SKY_MORSE[o.id]; if (!M) return null;
+  if (M.state === 'reading') return { head: 'MORSE', text: 'reading the beacon…', dim: true };
+  if (M.state === 'failed') return { head: 'MORSE', text: 'this browser could not open the recording', dim: true };
+  if (M.state === 'none') return { head: 'MORSE', text: 'no Morse clear enough to read in this recording', dim: true };
+  const r = M.r, upto = playing && A2 ? A2.currentTime : Infinity;
+  const text = r.chars.filter(c => c.t <= upto).map(c => c.c).join('').replace(/\s+/g, ' ').trim();
+  return { head: `MORSE · ${r.wpm} WPM`, text: text || (playing ? 'listening for the first letter…' : ''), dim: !text };
+}
 function skyCardCanvas(p, title, live) { const c = mk(1024, 640); live.title = title; live.draw(c.getContext('2d'), p); return c; }
 // the common frame: product line, title, accent bar, one short line; returns where the live content starts
 function skyCardBase(g, p, title, line) {
@@ -1916,6 +1944,13 @@ const SKY_CARDS = {
       const A2 = SKY_SAT.audio;
       if (playing && A2.duration) { const py = y + 300 * A2.currentTime / A2.duration; g.fillStyle = '#5ff0ff'; g.fillRect(56, py - 1, 300, 3); }
       g.strokeStyle = 'rgba(125,211,252,0.4)'; g.lineWidth = 2; g.strokeRect(56, y, 300, 300);
+      const MT = skyMorseText(o, A2, playing);   /* a Morse beacon: the letters so far, along the bottom (the newest at the right while it plays) */
+      if (MT) {
+        g.fillStyle = p.theme.accent; g.font = '600 22px "IBM Plex Mono", monospace'; g.fillText(MT.head, 56, y + 328); const hw = g.measureText(MT.head + '  ').width;
+        g.fillStyle = MT.dim ? '#8e99b0' : '#f1e6cf'; g.font = '24px "IBM Plex Mono", monospace'; let s2 = MT.text;
+        while (s2.length > 1 && g.measureText(s2).width > 912 - hw) s2 = playing ? s2.slice(1) : s2.slice(0, -2) + '…';
+        g.fillText(s2, 56 + hw, y + 328);
+      }
       const ago = Math.max(1, Math.round((Date.now() - Date.parse(o.end)) / 60000));
       g.fillStyle = '#f1e6cf'; g.font = '600 36px "IBM Plex Mono", monospace'; g.fillText(o.name.slice(0, 20), 390, y + 40);
       g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif';
@@ -1975,6 +2010,7 @@ const SKY_CARDS = {
       au.src = L[SKY_SAT.k].audio; SKY_SAT.ctx.createMediaElementSource(au).connect(SKY_SAT.an);
       if (SKY_SAT.audio) SKY_SAT.audio.pause();
       SKY_SAT.audio = au; au.play().catch(() => {}); SKY_SAT.t = performance.now(); SKY_SAT.pitch = null; au.addEventListener('playing', skyTuner);
+      skyMorse(L[SKY_SAT.k]);
     } },
   'THE CATALOG': {
     draw(g, p) {
@@ -2802,13 +2838,21 @@ function listenSculpture(P) {
       skySatImg(o);
       x.fillStyle = '#f1e6cf'; x.font = '600 28px "IBM Plex Mono", monospace'; x.fillText(o.name.slice(0, 22), 24, 84);
       x.fillStyle = '#a9b3c6'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText(`${(o.freq / 1e6).toFixed(3)} MHz · ${String(o.mode || '').slice(0, 18)}`, 24, 116);
-      const IX = 24, IY = 136, IW = 464, IH = 660;
+      const MT = skyMorseText(o, SKY_SAT.audio, playing), IX = 24, IY = 136, IW = 464, IH = MT ? 520 : 660;
       x.fillStyle = '#05070b'; x.fillRect(IX, IY, IW, IH);
       if (SKY_SAT.img) x.drawImage(SKY_SAT.img, 0, 0, SKY_SAT.img.width, SKY_SAT.img.height, IX, IY, IW, IH);
       else { x.fillStyle = '#6b7489'; x.font = '22px "IBM Plex Sans", sans-serif'; x.fillText('loading the waterfall…', IX + 20, IY + 40); }
       if (playing) { x.fillStyle = '#5ff0ff'; x.fillRect(IX, IY + IH * f - 2, IW, 4); }
       x.strokeStyle = 'rgba(251,191,36,0.45)'; x.lineWidth = 2; x.strokeRect(IX, IY, IW, IH);
       x.fillStyle = '#8e99b0'; x.font = '20px "IBM Plex Mono", monospace'; x.fillText('frequency →', IX, IY + IH + 28); x.textAlign = 'right'; x.fillText('time ↓', IX + IW, IY + IH + 28); x.textAlign = 'left';
+      if (MT) {   // the Morse, typed out as the sound reaches each letter: three lines, the newest at the bottom while it plays
+        x.fillStyle = AMB; x.font = '600 22px "IBM Plex Mono", monospace'; x.fillText(MT.head, IX, IY + IH + 72);
+        x.font = '26px "IBM Plex Mono", monospace'; x.fillStyle = MT.dim ? '#8e99b0' : '#f1e6cf';
+        const per = Math.max(8, Math.floor(IW / x.measureText('M').width)), lines = [];
+        if (MT.dim) lines.push(...(MT.text.match(new RegExp(`.{1,${per}}(\\s|$)`, 'g')) || []).map(l => l.trim()));
+        else for (let i = 0; i < MT.text.length; i += per) lines.push(MT.text.slice(i, i + per));
+        (playing ? lines.slice(-3) : lines.slice(0, 3)).forEach((l, i) => x.fillText(l, IX, IY + IH + 108 + i * 32));
+      }
       x.fillStyle = '#7dd3fc'; x.font = '600 22px "IBM Plex Mono", monospace';
       x.fillText(playing ? PL.verb().toUpperCase() + `: ${touchUI ? 'TAP' : 'E'}` : `${touchUI ? 'TAP' : 'E'}: HEAR IT · Q ‹  › R`, IX, h - 56);
       x.fillStyle = '#6b7489'; x.font = '20px "IBM Plex Sans", sans-serif'; x.fillText(`recording ${SKY_SAT.k + 1} of ${(SKY_SAT.list || []).length} · ${listenAgo(o.end)}`, IX, h - 24);
