@@ -10688,9 +10688,6 @@ const VEE_API = 'https://vee.quantumv.dev/ask';   // the vee-worker's /ask (see 
 const askEl = document.getElementById('askVee'), askLive = askEl.querySelector('.ask-live'), askInput = document.getElementById('askInput'), askForm = askEl.querySelector('.ask-form');
 const askState = { history: [], busy: false };
 const askChips = askEl.querySelector('.ask-chips');
-['What are the four pillars?', 'Who built this?', 'What is the double slit?', 'What does the Quantum V^ Platform do?', 'What is KaizenDoku?', 'How do I get in touch?'].forEach(q => {
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', () => askSend(q)); askChips.appendChild(b);
-});
 // with the on-screen keyboard up, keep the field just above it (the visual viewport shrinks to what's left)
 function askKeyboard() {
   const vv = window.visualViewport; if (!vv) return;
@@ -10712,16 +10709,21 @@ function askLiveData() {
       byHive: Object.fromEntries(['VAULT', 'VIPER', 'LOTUS'].filter(k => H[k]).map(k => [SEED_NAME[k], { jobs: H[k].total_jobs, backend: H[k].backend, avgBits: H[k].avg_entropy_bits, yield: H[k].yield_efficiency }])) } : null };
 }
 // what the visitor is looking at: the station you're near in a world, or the display most in front of you on this floor
-function askLooking() {
-  if (world) return near && near.info ? `${near.info.title} (in the ${world.pt.p.name} world)` : '';
-  if (near && near.p) return near.kiosk ? "the builder's office door" : `${near.p.name} display`;
+// in the hall: the display you're beside, or else the one you're facing within 14 m on this floor
+function askLookingAt() {
+  if (near && near.p) return near;
   const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); let best = null, bs = 0.55;
   for (const pt of paintings) {
     if (pt.mascot || pt.floor !== player.floor) continue;
     const d = pt.center.clone().sub(camera.position); d.y = 0; const dist = d.length(); if (dist > 14) continue;
     const k = d.normalize().dot(f) - dist * 0.015; if (k > bs) { bs = k; best = pt; }
   }
-  return best ? (best.kiosk ? "the builder's office door" : `${best.p.name} display`) : '';
+  return best;
+}
+function askLooking() {
+  if (world) return near && near.info ? `${near.info.title} (in the ${world.pt.p.name} world)` : '';
+  const pt = askLookingAt();
+  return pt ? (pt.kiosk ? "the builder's office door" : `${pt.p.name} display`) : '';
 }
 // where "take me to …" goes: an id from the vee-worker's DESTINATIONS, to a spot to stand in the building
 function veeDestination(id) {
@@ -10883,7 +10885,54 @@ function openAsk() {
   if (!touchUI) setTimeout(() => askInput.focus(), 0);   // on a phone the keyboard waits until you tap the field
   return true;
 }
-function askHint(g) { g.say('Ask me anything.', 'About the products, the builder or the hall.', null, null); g.sticky = true; }   // stays up while the prompt is open
+/* Vee's suggestions follow you (2026-12-25): her "ask me" bubble, the suggested questions under the Ask field and every other idle
+   nudge are about where you are: the world you're in, else the display you're beside or facing, else your floor. Each set holds
+   only questions she has answered well (vee-worker's eval, or asked of her live on 2026-12-25); "Who built this?" and "How do I
+   get in touch?" always follow. */
+const VEE_QS = {
+  kaizendoku: ['Ask me about KaizenDoku.', ['How does co-op work in iMessage?', 'Which technique should I learn first?', 'Where do the Time Attack boards come from?']],
+  handheld: ['Ask me about HANDHELD.', ['What is STEADYWATCH HANDHELD?', 'How does the tuner work?', 'Is there an Apple Watch app?']],
+  recluda: ['Ask me about Recluda.', ['Can I approve a sign-in with Touch ID?', 'Is there an iPhone app?', 'Is Recluda an alternative to Cisco DUO?']],
+  oidc: ['Ask me about Recluda VPN.', ['How do I set up our VPN with Recluda?', 'How do I install the server?', 'Can I connect Claude to help me install it?']],
+  platform: ['Ask me about the randomness.', ['How is the entropy made?', 'How can I try the QRNG API?', 'How many IBM Quantum jobs seeded the QRNG?']],
+  birthday: ['Ask me about the Birthday Table.', ['What is the Birthday Table?', 'How soon do two keys share a bucket?', 'Why does this matter for hash tables?']],
+  flood: ['Ask me about the Flood.', ['What is the Flood?', 'Why does this matter for hash tables?']],
+  grover: ['Ask me about Grover Search.', ['Is Grover search faster on your quantum computer?', "What limits today's chips?"]],
+  shor: ["Ask me about Shor's algorithm.", ['How was 15 factored on ibm_kingston?', 'How far off is breaking RSA-2048?']],
+  memory: ['Ask me about the quantum memory.', ['What are quantum routers?', 'Which way of building it did better?']],
+  sky: ['Ask me about the sky.', ['Are the satellite positions in A Crowded Sky real?', 'Will two satellites collide this week?', 'Where is the ISS right now?']],
+  listen: ['Ask me about Listening In.', ['Who runs the ground stations?']],
+  about: ['Ask me about Nathaniel.', ['Did Nathaniel ever work in semiconductors?', 'Can you show me the resume?', 'How do I contact Nathaniel?']],
+  vee: ['Ask me how I work.', ['How do you work? Are you an AI?', 'Can I use you in Claude?', 'Could Nathaniel build a guide like you for our site?']],
+  l1: ['Ask me anything.', ['What is Quantum Hall?', 'How many floors are there?', 'What are the four pillars?']],
+  l2: ['Ask me about the apps.', ['What is KaizenDoku?', 'What is STEADYWATCH HANDHELD?', 'Can I approve a sign-in with Touch ID?']],
+  l3: ['Ask me about the Platform Wing.', ['What can I use the Quantum V^ service for today?', 'How do they find debris in space?', 'Where can I hear satellites?']],
+  l4: ["Ask me about the builder.", ['Who built this?', 'Can you show me the resume?', 'How do I contact Nathaniel?']],
+  b1: ['Ask me about the lab.', ['Where is the cryostat?', 'What is the double slit?', 'What is QES-256?']],
+  b2: ['Ask me about Recluda.', ['Is Recluda an alternative to Cisco DUO?', 'Can I approve a sign-in with Touch ID?', 'How do I set up our VPN with Recluda?']],
+  b3: ['Ask me about the IT Range.', ['What is the IT Range?', 'How do I set up our VPN with Recluda?', 'How do I install the server?']],
+  b4: ['Ask me about the Logic Range.', ['How did Sonnet do on the Logic Range?', 'What is KaizenDoku?', 'Which technique should I learn first?']] };
+const VEE_QS_ALWAYS = ['Who built this?', 'How do I get in touch?'];
+let veeTryK = 0;
+function veeContext() {
+  if (world) return { key: world.pt.p.id, set: VEE_QS[world.pt.p.id] };
+  const pt = askLookingAt(), id = pt && !pt.kiosk && pt.p && pt.p.id;
+  if (id && VEE_QS[id]) return { key: id, set: VEE_QS[id] };
+  const fid = FLOORS[player.floor] && FLOORS[player.floor].id;
+  return { key: fid, set: VEE_QS[fid] || VEE_QS.l1 };
+}
+function askChipsFor(ctx) {
+  if (askChips.dataset.ctx === ctx.key) return; askChips.dataset.ctx = ctx.key;
+  askChips.innerHTML = '';
+  const qs = (ctx.set ? ctx.set[1] : []).concat(VEE_QS_ALWAYS).filter((q, i, a) => a.indexOf(q) === i);
+  for (const q of qs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.disabled = askState.busy; b.addEventListener('click', () => askSend(q)); askChips.appendChild(b); }
+}
+function askHint(g) {   // stays up while the prompt is open; each time, the next of this place's questions to try
+  const ctx = veeContext(), set = ctx.set || VEE_QS.l1;
+  askChipsFor(ctx);
+  askInput.placeholder = set[0] === 'Ask me anything.' ? 'Ask Vee about the products, the builder or the hall…' : set[0].replace(/^Ask me/, 'Ask Vee').replace('how I work', 'how she works').replace(/\.$/, '…');
+  g.say(set[0], `Try: “${set[1][veeTryK++ % set[1].length]}”`, null, null); g.sticky = true;
+}
 function closeAsk(keepVoice) { if (keepVoice !== true) stopVoice(); micUp(); askEl.hidden = true; askInput.blur(); canvas.focus(); const g = askGuide(); if (g) { g.asking = false; if (!tour) g.bodyTarget = null; } }
 // while you're asking, she stands close and a little to your left, so her answers are easy to read
 function askFollow() {
@@ -10896,6 +10945,7 @@ function askFollow() {
   if (g.bounds) g.bounds(p);
   g.bodyTarget = p; g.asking = true;
   if (!askState.busy && !g.sticky && g.text && g.reveal >= g.total && g.doneT > 6 + g.total / 30) askHint(g);   // an answer has faded: back to the hint
+  askChipsFor(veeContext());   // walk on with Ask open and the suggestions follow
 }
 // "Send to Nathaniel": the visitor's email and question go to the vee-worker's /lead (read on its /leads page)
 const askLead = askEl.querySelector('.ask-lead');
@@ -11237,7 +11287,8 @@ function tick() {
     const g = world ? world.vee : vee;
     if (g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > 6) {
       lastInput = performance.now();
-      const hints = world ? WORLD_HINTS : HALL_HINTS, h = hints[hintK++ % hints.length];
+      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set;
+      const h = k % 2 && set ? [`Ask me: “${set[1][veeTryK++ % set[1].length]}”`, touchUI ? 'Tap me to ask.' : 'Click me, or press E beside me.'] : hints[(k >> 1) % hints.length];   // every other nudge: a question about where you are
       g.say(h[0], h[1], null, null); g.waveT = 1.4;
     }
   }
