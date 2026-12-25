@@ -9415,7 +9415,7 @@ function buildProductWorld(p) {
     const g = place((k - (n - 1) / 2) * mStep, MR);
     const live = item.kind === 'module' && p.id === 'sky' ? SKY_CARDS[item.title] : null;   // A Crowded Sky's screens show live data
     const canvas = item.kind === 'hero' ? productHeroCanvas(p) : live ? skyCardCanvas(p, item.title, live) : productScreenCanvas(p, item.title, item.text);
-    const my = LOW && item.kind === 'module' ? 3.7 : MY;
+    const my = LOW && item.kind === 'module' ? 1.9 : MY;   // eye level (the visitor's eye is at 1.7 m)
     const scr = display(canvas, MW, MH); scr.position.y = my; g.add(scr);
     if (live) { const tex = scr.children[1].material.map; let acc = 1.5; updates.push(dt => { acc += dt; if (acc > (live.fast && live.fast() ? 0.07 : 2)) { acc = 0; live.draw(canvas.getContext('2d'), p); tex.needsUpdate = true; } }); }
     stand(g, { y: my, w: MW }, MH);
@@ -9423,7 +9423,7 @@ function buildProductWorld(p) {
     const glow = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.02, 8, 64), glowM); glow.rotation.x = Math.PI / 2; glow.position.y = 0.02; g.add(glow);
     const st = item.kind === 'hero'
       ? { id: 'hero', info: { title: p.name }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM }
-      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: my < 5 ? 0.22 : 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
+      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: my < 5 ? 0.02 : 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
     addStation(g, st, my);
     updates.push((dt, t) => { glowM.opacity = near === st ? 0.95 : 0.35 + 0.15 * Math.sin(t * 1.6 + k); });
   });
