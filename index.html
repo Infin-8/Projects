@@ -1125,6 +1125,11 @@ function birthdaySculpture(P) {
     const cellXY = b => [GX + (b & 15) * C + C / 2, GY + (b >> 4) * C + C / 2];
     const toLocal = (px, py) => [BX + (px / 1024 - 0.5) * W, PY + (0.5 - py / 1024) * W];
     const S = { counts: new Uint8Array(BDAY.M), keys: [], hits: 0, first: 0, firstB: -1, live: null, run: 1, hold: 0, history: [], sim: null, fall: null, next: 1.2 };
+    VEE_MOMENTS.birthday = () => {   // by key 20 of 256 buckets a shared one is more likely than not (53.3%; 49.6% at key 19)
+      const n = S.keys.length; if (!n) return null;
+      if (S.first) return { key: 'first:' + S.run, event: true, title: `A shared bucket at key ${S.first}!`, sub: S.first <= 20 ? `Run ${S.run}. Sooner than most guess: by key 20 it's more likely than not.` : `Run ${S.run}, a late one: by key 20 it has usually happened.` };
+      return { key: 'wait:' + S.run, title: `${n} key${n > 1 ? 's' : ''} in, no shared bucket yet.`, sub: 'By key 20, one is more likely than not.' };
+    };
     function drawBoard() {
       const g2 = bc; g2.fillStyle = '#07090f'; g2.fillRect(0, 0, 1024, 1024);
       g2.font = '600 26px "IBM Plex Mono", monospace'; g2.fillStyle = '#8e99b0'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
@@ -1910,6 +1915,27 @@ function skyMorseText(o, A2, playing) {
   const text = r.chars.filter(c => c.t <= upto).map(c => c.c).join('').replace(/\s+/g, ' ').trim();
   return { head: `MORSE · ${r.wpm} WPM`, text: text || (playing ? 'listening for the first letter…' : ''), dim: !text };
 }
+/* Vee notices what's happening (2026-12-25). Each exhibit with live data registers a function here that says, from that data, what
+   is going on this moment: { key, title, sub, event }. Vee uses it two ways: an event (a Morse pass she's reading, the Birthday
+   Table's first shared bucket, the sky's closest pair) she mentions unprompted when she's free (at most every 20 s, once per key),
+   and the moment is one of her idle nudges. Every line is filled in from the data on screen, so it can't drift from it. */
+const VEE_MOMENTS = {};
+let veeMomentLast = '', veeMomentT = 0, veeNudgeText = null;   // veeNudgeText: the v.text of her last nudge, which an event may cut short
+function veeMoment() { const f = world && VEE_MOMENTS[world.pt.p.id]; try { return f ? f() : null; } catch (e) { return null; } }
+VEE_MOMENTS.listen = () => {
+  const L = SKY_SAT.list; if (!L || !L.length) return null;
+  const o = L[SKY_SAT.k % L.length], A2 = SKY_SAT.audio, playing = !!(A2 && !A2.paused && !SKY_SAT.fading), M = SKY_MORSE[o.id];
+  const name = o.name.slice(0, 24), who = listenName(o.station).slice(0, 26) || 'a ground station';
+  if (playing && M && M.state === 'done') {
+    const T = skyMorseText(o, A2, true), n = T.dim ? 0 : T.text.replace(/[\s·]/g, '').length;
+    if (n >= 4) return { key: 'morse:' + o.id, event: true, title: `“${T.text.slice(-18).trim()}”`, sub: `${name} is spelling that out in Morse, ${M.r.wpm} words a minute.` };
+  }
+  if (playing && M && M.state === 'none') return { key: 'faint:' + o.id, event: true, title: 'Too faint for me to read.', sub: `${name}'s Morse is under the noise here, and I don't guess letters.` };
+  if (playing) return { key: 'play:' + o.id, title: `That's ${name},`, sub: `heard by ${who} ${listenAgo(o.end)}.` };
+  const cw = L.find(r => /^CW/i.test(String(r.mode || '')));
+  if (cw) return { key: 'cw:' + cw.id, title: 'One of these is Morse code.', sub: `${cw.name.slice(0, 24)}'s beacon is in Heard lately. Play it and I'll read along.` };
+  return { key: 'new:' + L[0].id, title: `${L[0].name.slice(0, 24)} was heard ${listenAgo(L[0].end)}`, sub: `by ${listenName(L[0].station).slice(0, 26) || 'a ground station'}.` };
+};
 /* The radio goes quiet by itself (2026-12-25): leaving the radio worlds (by the door, a tour or a link), hiding the tab or locking
    the phone fades the recording out over 0.8 s (a gain after the analyser, so the spectrum and tuner see the signal unchanged),
    then stops it, puts it back to full speed and lets the audio engine sleep; leaving the page cuts it at once (there's no time
@@ -2271,6 +2297,12 @@ function skySculpture(P) {
     const PAIR_COL = { docked: '#c9d2e3', mates: '#7dd3fc', other: '#ffc24a' };
     // replaying a close call from the next 24 hours (close-pairs view, E or a tap): zoom in on it, both paths, a countdown
     SKYD.live = S;
+    VEE_MOMENTS.sky = () => {   // the closest pair that isn't docked or from the same launch, at the globe's time
+      const T = S.stats; if (!T) return null;
+      const when = Math.abs(S.sim - Date.now()) < 60000 ? 'right now' : 'on the globe', o = T.others[0];
+      if (o) return { key: 'pair', event: true, title: `${o[1].slice(0, 20)} and ${o[2].slice(0, 20)}`, sub: `are ${o[0] < 1 ? Math.round(o[0] * 1000) + ' m' : o[0].toFixed(1) + ' km'} apart ${when}: the closest pair that isn't docked or from one launch.` };
+      return { key: 'close', title: `${skyN(T.close)} pairs within 10 km ${when}.`, sub: 'All docked together or from the same launch.' };
+    };
     S.focus = -1; S.speed = SPEED; S.spin = 0; S.fq = null; S.fpos = null; S.F = null;
     const focusGroup = new THREE.Group(); sky.add(focusGroup);
     const FOCUS_N = () => SKYD.cc ? Math.min(6, SKYD.cc.events.length) : 0, HOME = new THREE.Vector3(GX, GY, 0), FZ = 8, FSPEED = 10;
@@ -11282,14 +11314,21 @@ function tick() {
 
   updateTour(dt);
   askFollow();
+  // something happens in the exhibit: she mentions it, when she's free (not answering, not on tour), at most every 20 s, once each
+  if (world && !tour && mode === 'walk' && performance.now() - veeMomentT > 20000) {
+    const g = world.vee, own = g && g.text && g.text === veeNudgeText;   // her own nudge can give way after 2 s; an answer or a tour line runs its course
+    const m = g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > (own ? 2 : 6 + g.total / 30) ? veeMoment() : null;
+    if (m && m.event && m.key !== veeMomentLast) { veeMomentLast = m.key; veeMomentT = performance.now(); g.say(m.title, m.sub, null, null); veeNudgeText = g.text; g.waveT = 1.4; }
+  }
   // stand still a while and she offers a hint
   if (!tour && mode === 'walk' && performance.now() - lastInput > 16000) {
     const g = world ? world.vee : vee;
     if (g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > 6) {
       lastInput = performance.now();
-      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set;
-      const h = k % 2 && set ? [`Ask me: “${set[1][veeTryK++ % set[1].length]}”`, touchUI ? 'Tap me to ask.' : 'Click me, or press E beside me.'] : hints[(k >> 1) % hints.length];   // every other nudge: a question about where you are
-      g.say(h[0], h[1], null, null); g.waveT = 1.4;
+      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set, m = k % 3 === 0 ? veeMoment() : null;   // in turn: what's happening, a question about here, a tip
+      const h = m ? [m.title, m.sub] : k % 3 === 1 && set ? [`Ask me: “${set[1][veeTryK++ % set[1].length]}”`, touchUI ? 'Tap me to ask.' : 'Click me, or press E beside me.'] : hints[Math.floor(k / 3) % hints.length];
+      if (m) veeMomentLast = m.key;
+      g.say(h[0], h[1], null, null); veeNudgeText = g.text; g.waveT = 1.4;
     }
   }
 
