@@ -1,10 +1,9 @@
 // A Crowded Sky (L3): who's docked to what, and a log of arrivals and departures.
 //   node scripts/sky-docking.mjs --sky sky.json --prev docking.json --out docking.json
 // Docked craft fly as one, so their public orbits put them within metres of each other. At the run's time, every object is
-// moved with SGP4 and objects within 0.5 km moving at under 5 m/s relative are joined into groups. A group with a station's
-// modules is a station with its visitors (named vehicles: Soyuz, Progress, Crew Dragon, Cygnus, Shenzhou, Tianzhou...);
-// a servicing craft (MEV) on another satellite is a servicing docking; satellites from one launch flying together are a
-// formation, not a docking. Comparing with the previous run gives arrivals and departures; a change is only logged once two
+// moved with SGP4. A station's modules belong to it by name; a named visiting vehicle (Soyuz, Progress, Crew Dragon, Cygnus,
+// Shenzhou, Tianzhou...) within 5 km of a module at under 10 m/s is docked there; a servicing craft (MEV) likewise on a
+// geostationary satellite. Anything else within 0.5 km and 5 m/s is a formation (one launch) or 'together', not a docking. Comparing with the previous run gives arrivals and departures; a change is only logged once two
 // runs in a row agree, because the catalog can lag (a new arrival sometimes keeps its own orbit for a while).
 // Dates are "first seen in the catalog", hours to a day after the event, never the exact moment.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -15,8 +14,7 @@ if (!sky) throw new Error('no --sky');
 const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js';
 const mod = { exports: {} }; new Function('module', 'exports', await (await fetch(LIB)).text())(mod, mod.exports); const sat = mod.exports;
 const VISITOR = /\b(SOYUZ|PROGRESS|DRAGON|CYGNUS|SHENZHOU|TIANZHOU|HTV|KOUNOTORI|STARLINER|DREAM ?CHASER|AXIOM|MENGZHOU|HALO)\b/i;
-const SERVICER = /\b(MEV-\d|MRV|MISSION EXTENSION)\b/i, STATION = /^(ISS \(|CSS \(|POISK|NAUKA)/i;
-const STATION_NAME = n => /^CSS|TIANHE|WENTIAN|MENGTIAN/i.test(n) ? 'Tiangong' : 'ISS';
+const SERVICER = /\b(MEV-\d|MRV|MISSION EXTENSION)\b/i;
 const now = new Date(), at = now.toISOString();
 const objs = [];
 for (const [norad, name, launch, , epoch, n, e, i, raan, argp, M, bstar, ndot, nddot] of sky.objects) {
@@ -38,20 +36,30 @@ for (const [c, list] of cells) {
   }
 }
 const byRoot = {}; objs.forEach((o, k) => (byRoot[find(k)] = byRoot[find(k)] || []).push(o));
-const groups = [], attached = {};   // attached: visiting or servicing craft → its host's catalog number
-for (const g of Object.values(byRoot).filter(g => g.length > 1)) {
-  const side = o => ({ norad: o.norad, name: o.name, launch: o.launch });
-  const station = g.filter(o => STATION.test(o.name));
-  if (station.length) {
-    const host = station.slice().sort((a, b) => a.launch.localeCompare(b.launch))[0], visitors = g.filter(o => VISITOR.test(o.name) && !station.includes(o));
-    groups.push({ kind: 'station', name: STATION_NAME(host.name), host: side(host), modules: g.filter(o => !visitors.includes(o)).map(side), visitors: visitors.map(side) });
-    for (const o of visitors) attached[o.norad] = host.norad;
-  } else if (g.some(o => SERVICER.test(o.name))) {
-    const servicers = g.filter(o => SERVICER.test(o.name)), host = g.find(o => !servicers.includes(o)) || g[0];
-    groups.push({ kind: 'servicing', name: host.name, host: side(host), modules: [side(host)], visitors: servicers.map(side), geo: host.geo });
-    for (const o of servicers) attached[o.norad] = host.norad;
-  } else groups.push({ kind: new Set(g.map(o => o.launch.slice(0, 8))).size === 1 ? 'formation' : 'together', name: g[0].name, host: side(g[0]), modules: g.map(side), visitors: [] });
+// Stations by name: a station's modules are one station wherever their separately published orbits put them (elements from
+// different days can sit half a kilometre or more apart). A named visiting vehicle within 5 km of any module, at under 10 m/s,
+// is docked there; a servicing craft the same against a geostationary satellite. Both bounds are loose for the catalog's
+// epoch differences and nowhere near a real fly-by, which passes at kilometres a second.
+const near = (A, B) => Math.hypot(A.p.x - B.p.x, A.p.y - B.p.y, A.p.z - B.p.z) < 5 && Math.hypot(A.v.x - B.v.x, A.v.y - B.v.y, A.v.z - B.v.z) * 1000 < 10;
+const side = o => ({ norad: o.norad, name: o.name, launch: o.launch });
+const STATIONS = [{ name: 'ISS', host: 25544, modules: /^(ISS \(|POISK|NAUKA)/i }, { name: 'Tiangong', host: 48274, modules: /^CSS \(/i }];
+const groups = [], attached = {}, taken = new Set();   // attached: visiting or servicing craft → its host's catalog number
+for (const st of STATIONS) {
+  const modules = objs.filter(o => st.modules.test(o.name)); if (!modules.length) continue;
+  const host = modules.find(o => o.norad === st.host) || modules[0];
+  const visitors = objs.filter(o => VISITOR.test(o.name) && !modules.includes(o) && modules.some(m => near(o, m)));
+  groups.push({ kind: 'station', name: st.name, host: side(host), modules: modules.map(side), visitors: visitors.map(side) });
+  for (const o of [...modules, ...visitors]) taken.add(o.norad);
+  for (const o of visitors) attached[o.norad] = host.norad;
 }
+for (const sv of objs.filter(o => SERVICER.test(o.name))) {
+  const host = objs.find(o => o !== sv && o.geo && !SERVICER.test(o.name) && near(sv, o)); if (!host) continue;
+  groups.push({ kind: 'servicing', name: host.name, host: side(host), modules: [side(host)], visitors: [side(sv)], geo: true });
+  taken.add(sv.norad); taken.add(host.norad); attached[sv.norad] = host.norad;
+}
+// anything else flying as one (0.5 km, 5 m/s): satellites from one launch in formation, or craft together for another reason
+for (const g of Object.values(byRoot).filter(g => g.length > 1 && !g.some(o => taken.has(o.norad))))
+  groups.push({ kind: new Set(g.map(o => o.launch.slice(0, 8))).size === 1 ? 'formation' : 'together', name: g[0].name, host: side(g[0]), modules: g.map(side), visitors: [] });
 const order = { station: 0, servicing: 1, together: 2, formation: 3 };
 groups.sort((a, b) => order[a.kind] - order[b.kind] || b.modules.length + b.visitors.length - a.modules.length - a.visitors.length);
 // arrivals and departures, confirmed by two runs in a row
