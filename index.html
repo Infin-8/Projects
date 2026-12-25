@@ -2559,7 +2559,11 @@ function skySculpture(P) {
       identify(i); S.follow = i; drawStats();
       return { found: true, name: m.name, alt, spd, lat, lon, count, place: placeAt(lat, lon), geo: m.geo, kind: m.geo ? 'geostationary ' + (KIND[m.type] || 'object') : KIND[m.type] || 'object' };
     }
-    SKY_API = { locate };
+    // the tour steers the globe: a view by kind, or the replay of the next 24 hours' closest pass
+    const viewKey = { whole: () => 0, low: v => v.low && !v.name.includes('only'), debris: v => v.name.startsWith('Debris'), starlink: v => v.name.startsWith('Starlink'), pairs: v => v.pairs, geo: v => v.geoView, dock: v => v.dockView };
+    const view = key => { const f = viewKey[key]; if (!f) return; if (S.focus >= 0) unfocus(); S.follow = -1; S.view = key === 'whole' ? 0 : Math.max(0, VIEWS.findIndex(f)); drawStats(); };
+    const replay = () => { view('pairs'); if (SKYD.data && FOCUS_N() > 0) { focusOn(0); drawStats(); } };
+    SKY_API = { locate, view, replay };
     let labT = 0;
     updates.push(dt => {   // after the motion above: labels, the picked object's marker
       UI.root.hidden = false;
@@ -8551,6 +8555,52 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
       ['m2', 'The defence', 'A secret, random seed: no one can aim keys they can\'t predict.'],
       ['m4', 'What the seed needs', 'Only to be unpredictable. Any good source of randomness works.'],
       ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing.']];
+  } else if (p.id === 'sky') {
+    // A Crowded Sky: the figures are read when she says them (today's catalog, close calls, docking, drift); the tour turns the globe
+    const D = () => SKYD.data, CC = () => SKYD.cc, sv = k => () => SKY_API && SKY_API.view(k);
+    const day = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const drift = () => { const h = SKYD.hist && [...SKYD.hist].reverse().find(r => r.accuracy && r.accuracy['debris:12-24h'] && r.accuracy['starlink:12-24h']); return h ? h.accuracy : null; };
+    lines = [
+      ['Welcome to A Crowded Sky.', 'Every active satellite and four debris clouds, live and to scale.', 'core'],
+      ['The globe is the real sky.', () => D() ? `${skyN(D().meta.length)} objects from the catalog of ${day(D().d.fetched)}, moved in your browser at 60× real time.` : 'Nearly 20,000 objects from the public catalog, moved in your browser at 60× real time.', 'core'],
+      [touchUI ? 'Tap the globe to change the view.' : 'Press E at the globe to change the view.', "Low orbit, debris, Starlink, close pairs, the belt, and who's docked.", 'core'],
+      [touchUI ? 'Tap any dot to see what it is.' : 'Click any dot to see what it is.', 'Or ask me to find one: try "where is the ISS?"', 'core'],
+      ['The screens around you are live.', "One plays the satellites' own radio. Listening In, next door, has more.", 'm0'],
+      ['Want a guided tour?', 'Press T, or tap Tour.', null],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The sky, live', () => D() ? `${skyN(D().meta.length)} objects from the catalog of ${day(D().d.fetched)}, each moved with SGP4, the model the catalog is made for.` : 'Nearly 20,000 objects, each moved with SGP4, the model the catalog is made for.', sv('whole')],
+      ['m1', 'The catalog', () => { const m = D() && D().meta; if (!m) return 'The U.S. Space Force tracks objects about 10 cm and larger; CelesTrak republishes the orbits.'; const n = t => m.filter(x => x.type === t).length; return `${skyN(n('S'))} Starlink satellites, ${skyN(m.filter(x => 'FCIK'.includes(x.type)).length)} pieces of debris, and every other active satellite.`; }, sv('starlink')],
+      ['m2', '193 million pairs', 'To warn of a collision, every object has to be checked against every other, at every moment you look.', sv('whole')],
+      ['m3', 'Buckets', 'Put each object in a 10 km cube and compare only neighbours: a few hundred pairs instead of 193 million.', sv('pairs')],
+      ['m4', 'Most are on purpose', () => { const K = SKYD.dock; const iss = K && K.groups.find(g2 => g2.host && g2.host.norad === 25544); return iss ? `Docked craft fly as one. Right now the ISS has ${iss.visitors.length} visiting vehicle${iss.visitors.length === 1 ? '' : 's'}${iss.visitors.length > 4 ? ', including' : ':'} ${iss.visitors.map(v2 => v2.name).slice(0, 4).join(', ')}.` : 'Most close pairs are craft docked to a station, or satellites from one launch that haven\'t spread out yet.'; }, sv('dock')],
+      ['core', "Today's closest pass", () => { const e = CC() && CC().events[0]; return e ? `${e.a.name} and ${e.b.name}, ${e.miss.toFixed(2)} km apart at ${e.at.slice(11, 16)} UTC, at ${e.speed.toFixed(1)} km/s. Here's the replay.` : 'The closest pass in the next 24 hours, replayed.'; }, () => SKY_API && SKY_API.replay()],
+      ['m5', 'The geostationary belt', () => CC() && CC().geoObjects ? `${skyN(CC().geoObjects)} satellites 36,000 km up, keeping pace with the turning Earth. Nothing up there falls back.` : '36,000 km up, satellites keep pace with the turning Earth. Nothing up there falls back.', sv('geo')],
+      ['m0', "How they're found", "Debris is found by radar and telescopes. Working satellites talk, and this screen plays what volunteer stations heard.", sv('whole')],
+      ['m6', 'What no one can see', 'About a million pieces from 1 to 10 cm are too small to track, and any of them can disable a satellite.'],
+      ['m7', "What this isn't", () => { const a = drift(); return a ? `A forecast. Public orbits drift: debris by about ${a['debris:12-24h'].median} km after a day, Starlink by ${a['starlink:12-24h'].median} km, because it manoeuvres. Real warnings use better data.` : 'A forecast. Public orbits are good to about a kilometre; real warnings use better data.'; }],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing. Listening In is next door, on the south wall.']];
+  } else if (p.id === 'listen') {
+    // Listening In: figures from the radio log and the latest recordings, read when she says them
+    const R = () => SKYD.radio, cur = () => { const L = SKY_SAT.list; return L && L.length ? L[SKY_SAT.k % L.length] : null; };
+    const play = touchUI ? 'Tap' : 'Press E at';
+    lines = [
+      ['Welcome to Listening In.', 'What satellites say, recorded by volunteers on the ground.', 'core'],
+      ['On the map, the ground stations.', () => R() ? `${skyN(R().week.stations)} of them recorded a good pass this week.` : 'Volunteers all over the world, each with an antenna and a radio.', 'core'],
+      [`${play} the dish to hear a recording.`, touchUI ? 'Tap again to slow it down, pitch kept. Tap a screen\'s edges for another.' : 'Press again to slow it down, pitch kept. Q and R change recording.', 'core'],
+      ['The dish points where the antenna pointed.', "Worked out from the satellite's orbit, for the moment you're hearing.", 'core'],
+      ['Want a guided tour?', 'Press T, or tap Tour.', null],
+      ['Ready to head back?', 'The exit display is on your left.', 'portal']];
+    stops = [
+      ['core', 'The network', () => R() ? `${skyN(R().week.stations)} volunteer stations, ${skyN(R().week.obs)} good recordings this week. White rings: the latest recordings.` : 'Volunteer stations all over the world. White rings: the latest recordings.'],
+      ['core', 'Where the antenna pointed', () => { const o = cur(); return o ? `${o.name}, heard by ${listenName(o.station) || 'a ground station'}. Blue is its path during the recording; the dish turns the same way.` : 'Blue is the satellite\'s path during the recording; the dish turns the same way.'; }],
+      ['m0', 'Heard lately', touchUI ? 'Tap to play. While it plays: the spectrum, its pitch, and slower speeds with the pitch kept.' : 'Press E to play. While it plays: the spectrum, its pitch, and slower speeds with the pitch kept.'],
+      ['m6', 'What the sounds are', 'Packets buzz, beacons beep in Morse, and SSTV whistles a picture, line by line.'],
+      ['m2', 'Most heard', () => { const r = R(); if (!r) return 'Which satellites the stations recorded most this week.'; const t = Object.values(r.sats).map(x => [x, listenWeek(x.days)]).sort((a, b) => b[1] - a[1])[0]; return t ? `${t[0].name}: ${t[1]} good recordings this week, by ${Object.keys(t[0].st).length} stations.` : 'Which satellites the stations recorded most this week.'; }],
+      ['m3', 'Newly heard', () => { const n = R() && R().newly; return n && n.length ? `The latest: ${n[n.length - 1].name}. Often a new launch with a temporary name.` : 'Satellites heard for the first time since the log began, often new launches.'; }],
+      ['m4', 'Gone quiet', 'Heard on several days, then silent for two weeks. A hint, never proof: someone has to schedule a satellite to hear it.'],
+      ['m7', "Who isn't here", 'Starlink and most commercial satellites: their links are encrypted, and nobody schedules them.'],
+      ['portal', "That's the tour.", 'The exit display takes you back to the Platform Wing. A Crowded Sky is by the lift.']];
   } else if (p.id === 'birthday') {
     lines = [
       ['Welcome to the Birthday Table.', 'Random keys drop into 256 buckets, one byte each.', 'core'],
@@ -8587,12 +8637,12 @@ function addWorldVee(ws, p, kind, hit, stations, updates, startPos) {
   v.bounds = q => { const r = Math.hypot(q.x, q.z); if (r > R0) q.multiplyScalar(R0 / r); };   // stay on the platform
   if (visit.d.seen.includes(p.id)) lines[0] = [`Welcome back to ${p.id === 'about' ? "the builder's office" : p.name}.`, lines[0][1], lines[0][2]];
   let k = 0;
-  const say = () => v.say(lines[k][0], lines[k][1], `${k + 1} / ${lines.length}`, lines[k][2] ? at(lines[k][2]) : null);
+  const say = () => v.say(liveText(lines[k][0]), liveText(lines[k][1]), `${k + 1} / ${lines.length}`, lines[k][2] ? at(lines[k][2]) : null);
   if (p.kind !== 'vee') say();   // in her own world she speaks once she has compiled (buildVeeWorld calls v.restore)
   v.restore = say;
-  v.tourStops = stops.filter(([id]) => S(id)).map(([id, line, sub]) => {
+  v.tourStops = stops.filter(([id]) => S(id)).map(([id, line, sub, onStop]) => {
     const s = S(id);
-    return { center: s.center.clone(), normal: s.normal.clone(), standOff: s.standOff, pitch: s.pitch ?? 0.15, panelId: id, line, sub };
+    return { center: s.center.clone(), normal: s.normal.clone(), standOff: s.standOff, pitch: s.pitch ?? 0.15, panelId: id, line, sub, onStop };
   });
   const st = { id: 'vee', vee: v, info: { title: 'Vee' }, exhibit: true, standOff: 2.6, pitch: 0.1,
     center: new THREE.Vector3(pos.x, 1.75, pos.z), normal: v.normal.clone(), next() { k = (k + 1) % lines.length; say(); v.waveT = 1.2; } };
@@ -10873,6 +10923,7 @@ function startTour(customStops, stayAfter) {
   setTouring(true);
   nextStop();
 }
+function liveText(x) { try { return typeof x === 'function' ? x() || '' : x; } catch (e) { return ''; } }
 function nextStop() {
   if (!tour) return;
   tour.i++;
@@ -10888,7 +10939,7 @@ function nextStop() {
     const ahead = Math.min(3.4, standOff * 0.55);   // far enough ahead to sit comfortably in view, never past what you're looking at
     body = stand.clone().addScaledVector(left, Math.max(1, ahead * 0.45)).addScaledVector(toT, ahead);   // about 25° to your left
   }
-  const step = `Tour ${tour.i + 1} / ${tour.stops.length}`, line = [s.line, s.sub, step, s.home ? null : (s.point || s.center)];
+  const step = `Tour ${tour.i + 1} / ${tour.stops.length}`, line = [liveText(s.line), liveText(s.sub), step, s.home ? null : (s.point || s.center)];
   tour.pendingBody = tour.pendingSay = null;
   if (!world && s.floor !== undefined && s.floor !== player.floor) {   // another floor: off to the lift first
     const F = FLOORS[s.floor];
