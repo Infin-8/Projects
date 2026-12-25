@@ -1834,6 +1834,114 @@ function shorArtCanvas(size = 1024) {
 const SKYD = { data: null, loading: false, url: '/sky.json', fallback: 'assets/sky-snapshot.json', lib: 'https://cdnjs.cloudflare.com/ajax/libs/satellite.js/6.0.0/satellite.min.js' };
 const SKY_PTR = { x: 0, y: 0, t: 0 };
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { SKY_PTR.x = e.clientX; SKY_PTR.y = e.clientY; SKY_PTR.t = performance.now(); } }, { passive: true });
+/* A Crowded Sky's screens around the room, live (2026-12-25): each card's title stays, and under it the data that card is about,
+   redrawn every 2 seconds from what the globe already has (the catalog, the pair counts, the docking file, the history) and,
+   for "How they're found", the latest recordings from SatNOGS's volunteer ground stations (through vee.quantumv.dev/satnogs,
+   CC BY-SA 4.0), with a tap to hear one. "What no one can see" stays as written: ESA's estimates don't change daily. */
+const SKY_SAT = { list: null, k: 0, img: null, imgFor: -1, audio: null, t: 0 };
+function skySatnogs() {
+  if (SKY_SAT.loading) return; SKY_SAT.loading = true;
+  fetch('https://vee.quantumv.dev/satnogs/recent').then(r => r.json()).then(j => { SKY_SAT.list = (j.observations || []).filter(o => o.audio); }).catch(() => { SKY_SAT.list = []; });
+}
+function skyCardCanvas(p, title, live) { const c = mk(1024, 640); live.title = title; live.draw(c.getContext('2d'), p); return c; }
+// the common frame: product line, title, accent bar, one short line; returns where the live content starts
+function skyCardBase(g, p, title, line) {
+  const W2 = 1024, H2 = 640, t = p.theme, bg = g.createLinearGradient(0, 0, 0, H2); bg.addColorStop(0, t.bg); bg.addColorStop(1, '#05070b');
+  g.fillStyle = bg; g.fillRect(0, 0, W2, H2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = t.accent; g.font = '600 26px "IBM Plex Mono", monospace'; g.fillText(`${p.name.toUpperCase()} · LIVE`, 56, 62);
+  g.fillStyle = '#6dffa8'; g.beginPath(); g.arc(W2 - 70, 55, 8, 0, Math.PI * 2); g.fill();
+  g.fillStyle = t.fg; let px = 58; do { g.font = `${px}px "Young Serif", Georgia, serif`; } while (g.measureText(title).width > 912 && --px > 32); g.fillText(title, 56, 138);
+  g.fillStyle = t.accent; g.fillRect(58, 160, 110, 5);
+  g.fillStyle = '#c9d2e3'; g.font = '32px "IBM Plex Sans", sans-serif'; wrapText(g, line, 56, 212, 912, 40);
+  return 300;
+}
+const skyN = n => Math.round(n).toLocaleString('en-US');
+const SKY_CARDS = {
+  "HOW THEY'RE FOUND": {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, 'Radar and telescopes find debris from outside. Working satellites also talk: volunteer ground stations record them. Heard lately:');
+      const L = SKY_SAT.list; if (!L) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('Tuning in…', 56, y + 40); return; }
+      if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('SatNOGS is quiet right now.', 56, y + 40); return; }
+      if (performance.now() - SKY_SAT.t > 9000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
+      const o = L[SKY_SAT.k];
+      if (SKY_SAT.imgFor !== o.id) { SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
+      g.fillStyle = '#05070b'; g.fillRect(56, y, 300, 300);
+      if (SKY_SAT.img) { const im = SKY_SAT.img; g.drawImage(im, 0, 0, im.width, Math.min(im.height, im.width), 56, y, 300, 300); }
+      g.strokeStyle = 'rgba(125,211,252,0.4)'; g.lineWidth = 2; g.strokeRect(56, y, 300, 300);
+      const ago = Math.max(1, Math.round((Date.now() - Date.parse(o.end)) / 60000));
+      g.fillStyle = '#f1e6cf'; g.font = '600 38px "IBM Plex Mono", monospace'; g.fillText(o.name.slice(0, 22), 390, y + 40);
+      g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif';
+      g.fillText(`${(o.freq / 1e6).toFixed(3)} MHz · ${String(o.mode || '').slice(0, 18)}`, 390, y + 86);
+      g.fillText(`heard by ${String(o.station || '').replace(/[^A-Za-z0-9 '-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || 'a ground station'}`, 390, y + 124);
+      g.fillText(ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`, 390, y + 162);
+      g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT' : 'E TO HEAR IT', 390, y + 220);
+      g.fillStyle = '#6b7489'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText('Left: its waterfall (frequency across, time down). SatNOGS, CC BY-SA 4.0', 390, y + 290);
+    },
+    verb: () => SKY_SAT.audio && !SKY_SAT.audio.paused ? 'Stop' : 'Hear it',
+    act() {
+      const L = SKY_SAT.list; if (!L || !L.length) return;
+      if (SKY_SAT.audio && !SKY_SAT.audio.paused) { SKY_SAT.audio.pause(); return; }
+      SKY_SAT.audio = new Audio(L[SKY_SAT.k].audio); SKY_SAT.audio.play().catch(() => {}); SKY_SAT.t = performance.now() + 60000;   // stay on this one while it plays
+    } },
+  'THE CATALOG': {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, "The U.S. Space Force's public catalog, as CelesTrak republishes it, fetched every 6 hours:"), D = SKYD.data;
+      if (!D) return;
+      const cnt = { S: 0, P: 0, D: 0 }; for (const m of D.meta) cnt['FCIK'.includes(m.type) ? 'D' : m.type === 'S' ? 'S' : 'P']++;
+      g.fillStyle = '#f1e6cf'; g.font = '84px "Young Serif", Georgia, serif'; g.fillText(skyN(D.meta.length), 56, y + 80);
+      g.fillStyle = '#8e99b0'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText('objects on the globe', 56, y + 116);
+      const rows = [['Starlink', cnt.S, '#5ff0ff'], ['Other satellites', cnt.P, '#e8f4ff'], ['Debris (four clouds)', cnt.D, '#ff8a5c']], max = Math.max(...rows.map(r => r[1]));
+      rows.forEach(([l, v, col], k) => { const yy = y + 168 + k * 46; g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText(l, 56, yy); g.fillStyle = col; g.fillRect(330, yy - 18, 480 * v / max, 20); g.fillStyle = '#f1e6cf'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(skyN(v), 830, yy); });
+      const ago = (Date.now() - D.asOf) / 3600e3, H = SKYD.hist || [], old = H.find(r => Date.parse(r.at) > Date.now() - 30 * 3600e3);
+      g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif';
+      g.fillText(`Fetched ${D.asOf.toISOString().slice(11, 16)} UTC, ${ago < 1 ? 'under an hour' : Math.round(ago) + ' h'} ago${old && old.objects !== D.meta.length ? ` · ${D.meta.length - old.objects >= 0 ? '+' : ''}${D.meta.length - old.objects} since a day ago` : ''}`, 56, y + 320);
+    } },
+  '193 MILLION PAIRS': {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, 'Checking every object against every other, at this moment:'), D = SKYD.data, S2 = SKYD.live;
+      if (!D) return; const N = D.meta.length, pairs = N * (N - 1) / 2;
+      g.fillStyle = '#f1e6cf'; g.font = '92px "Young Serif", Georgia, serif'; g.fillText(skyN(pairs), 56, y + 92);
+      g.fillStyle = '#8e99b0'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(`pairs from ${skyN(N)} objects, to compare every moment you check`, 56, y + 136);
+      if (S2 && S2.stats) { g.fillStyle = '#7dd3fc'; g.font = '600 34px "IBM Plex Mono", monospace'; g.fillText(`${skyN(S2.stats.cand)} of them are close enough to need a look:`, 56, y + 210);
+        g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(`one pair in ${skyN(pairs / Math.max(1, S2.stats.cand))}. The next screen shows how to find them.`, 56, y + 252); }
+    } },
+  'BUCKETS': {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, 'Each object goes in a 10 km cube; only cubes side by side are compared. Right now:'), D = SKYD.data, S2 = SKYD.live;
+      if (!D || !S2 || !S2.stats) return; const N = D.meta.length, T = S2.stats;
+      const rows = [['every pair', N * (N - 1) / 2, '#5b6680'], ['in neighbouring cubes', T.cand, '#7dd3fc'], ['within 10 km', T.close, '#ffc24a']];
+      const lg = v => Math.log10(Math.max(1, v)), top = lg(rows[0][1]);
+      rows.forEach(([l, v, col], k) => { const yy = y + 40 + k * 78; g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(l, 56, yy); g.fillStyle = col; g.fillRect(56, yy + 14, Math.max(6, 700 * lg(v) / top), 26); g.fillStyle = '#f1e6cf'; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText(skyN(v), 780, yy + 36); });
+      g.fillStyle = '#6b7489'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText('Bars on a log scale: each step is ten times more.', 56, y + 290);
+    } },
+  'MOST ARE ON PURPOSE': {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, 'Pairs within 10 km right now, and why they are there:'), S2 = SKYD.live, K2 = SKYD.dock;
+      if (S2 && S2.stats) {
+        const T = S2.stats, rows = [['docked to a station', T.docked, '#c9d2e3'], ['launch-mates, not spread out yet', T.mates, '#7dd3fc'], ['true close pairs', T.others.length, '#ffc24a']];
+        rows.forEach(([l, v, col], k) => { const yy = y + 34 + k * 46; g.fillStyle = col; g.font = '600 36px "IBM Plex Mono", monospace'; g.fillText(String(v).padStart(3), 56, yy); g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(l, 150, yy); });
+      }
+      if (K2) { let yy = y + 200; g.fillStyle = '#8e99b0'; g.font = '600 24px "IBM Plex Mono", monospace'; g.fillText('DOCKED RIGHT NOW', 56, yy); yy += 34; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillStyle = '#c9d2e3';
+        for (const gr of K2.groups.filter(x => x.kind === 'station' || x.kind === 'servicing')) { g.fillText(`${gr.name}: ${gr.visitors.map(v => v.name).join(', ')}`.slice(0, 70), 56, yy); yy += 32; } }
+    } },
+  'THE GEOSTATIONARY BELT': {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, '36,000 km up, keeping pace with the Earth. Neighbours within 10 km in the next 24 hours:'), D = SKYD.data, C = SKYD.cc;
+      if (!D) return; const n = D.meta.filter(m => m.geo).length;
+      g.fillStyle = '#f1e6cf'; g.font = '72px "Young Serif", Georgia, serif'; g.fillText(skyN(n), 56, y + 66); g.fillStyle = '#8e99b0'; g.font = '28px "IBM Plex Sans", sans-serif'; g.fillText('satellites in the belt', 56 + g.measureText('').width, y + 100);
+      if (C && C.geo) C.geo.slice(0, 4).forEach((e, k) => { const yy = y + 152 + k * 40; g.fillStyle = '#c9d2e3'; g.font = '28px "IBM Plex Mono", monospace'; g.fillText(`${e.a.name} · ${e.b.name}`.slice(0, 42), 56, yy); g.textAlign = 'right'; g.fillStyle = '#f1e6cf'; g.fillText(e.kind === 'docked' ? 'docked' : `${e.miss.toFixed(1)} km`, 968, yy); g.textAlign = 'left'; });
+    } },
+  "WHAT THIS ISN'T": {
+    draw(g, p) {
+      const y = skyCardBase(g, p, this.title, 'A collision forecast. Public orbits drift: how far the last catalog had strayed after 12 to 24 hours (median):');
+      const acc = [...(SKYD.hist || [])].reverse().find(r => r.accuracy && r.accuracy['debris:12-24h'] && r.accuracy['starlink:12-24h']);   // the newest full measurement (quick re-runs measure little)
+      if (!acc) { g.fillStyle = '#8e99b0'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText('Measuring: this fills in after the next refresh.', 56, y + 50); return; }
+      const rows = [['Debris', 'debris', '#ff8a5c'], ['Other satellites', 'other', '#e8f4ff'], ['Starlink (they manoeuvre)', 'starlink', '#5ff0ff']];
+      const v = k => acc.accuracy[`${k}:12-24h`], max = Math.max(...rows.map(r => v(r[1]) ? v(r[1]).median : 0), 1);
+      rows.forEach(([l, k, col], i) => { const yy = y + 50 + i * 60, a = v(k); g.fillStyle = '#c9d2e3'; g.font = '30px "IBM Plex Sans", sans-serif'; g.fillText(l, 56, yy); if (!a) return; g.fillStyle = col; g.fillRect(420, yy - 22, 380 * a.median / max, 26); g.fillStyle = '#f1e6cf'; g.font = '600 30px "IBM Plex Mono", monospace'; g.fillText(`${a.median} km`, 820, yy); });
+      g.fillStyle = '#6b7489'; g.font = '24px "IBM Plex Sans", sans-serif'; g.fillText('So real warnings use better data and each orbit\'s uncertainty; this screens, it doesn\'t predict.', 56, y + 250);
+    } },
+};
 let SKY_UI = null, SKY_API = null, SKY_FIND = null;   // SKY_API: the open sky world's locate(); SKY_FIND: a craft to find once it has loaded ({ name, say })
 try { const f = new URLSearchParams(location.search).get('find'); if (f) SKY_FIND = { name: f.slice(0, 40), say: true }; } catch (e) {}
 function skyUI() {
@@ -1878,6 +1986,8 @@ function skyLoad(done) {
     SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; call();
     json('/close-calls.json').catch(() => json('assets/close-calls-snapshot.json')).then(c => { SKYD.cc = c; call(); }).catch(() => {});
     json('assets/world-110m.json').then(w => { SKYD.world = w; call(); }).catch(() => {});
+    json('/sky-history.json').catch(() => json('assets/sky-history-seed.json')).then(h => { SKYD.hist = h; call(); }).catch(() => {});
+    skySatnogs();
     json('/docking.json').catch(() => json('assets/docking-seed.json')).then(k => { SKYD.dock = k; SKYD.dockSet = new Set(k.groups.filter(g => g.kind === 'station' || g.kind === 'servicing').flatMap(g => [...g.modules, ...g.visitors].map(o => o.norad))); call(); }).catch(() => {});   // who's docked to what   // Natural Earth's countries, for the land and 'below it now'
   }).catch(() => { SKYD.loading = false; SKYD.failed = true; call(); });
 }
@@ -1947,6 +2057,7 @@ function skySculpture(P) {
     const S = { pts: null, k0: null, k1: null, k2: null, t0: 0, t1: 0, t2: 0, fill: 0, sim: Date.now(), stats: null, view: 0, feat: [], inPair: null, marks: [], tags: [] };
     const PAIR_COL = { docked: '#c9d2e3', mates: '#7dd3fc', other: '#ffc24a' };
     // replaying a close call from the next 24 hours (close-pairs view, E or a tap): zoom in on it, both paths, a countdown
+    SKYD.live = S;
     S.focus = -1; S.speed = SPEED; S.spin = 0; S.fq = null; S.fpos = null; S.F = null;
     const focusGroup = new THREE.Group(); sky.add(focusGroup);
     const FOCUS_N = () => SKYD.cc ? Math.min(6, SKYD.cc.events.length) : 0, HOME = new THREE.Vector3(GX, GY, 0), FZ = 8, FSPEED = 10;
@@ -9257,14 +9368,16 @@ function buildProductWorld(p) {
   const n = row.length, mStep = n > 5 ? 21 : 24, MR = 11, MW = n > 5 ? 3.5 : 4.2, MH = MW * 0.625, MY = 6.0;
   row.forEach((item, k) => {
     const g = place((k - (n - 1) / 2) * mStep, MR);
-    const canvas = item.kind === 'hero' ? productHeroCanvas(p) : productScreenCanvas(p, item.title, item.text);
+    const live = item.kind === 'module' && p.id === 'sky' ? SKY_CARDS[item.title] : null;   // A Crowded Sky's screens show live data
+    const canvas = item.kind === 'hero' ? productHeroCanvas(p) : live ? skyCardCanvas(p, item.title, live) : productScreenCanvas(p, item.title, item.text);
     const scr = display(canvas, MW, MH); scr.position.y = MY; g.add(scr);
+    if (live) { const tex = scr.children[1].material.map; let acc = 1.5; updates.push(dt => { acc += dt; if (acc > 2) { acc = 0; live.draw(canvas.getContext('2d'), p); tex.needsUpdate = true; } }); }
     stand(g, { y: MY, w: MW }, MH);
     const glowM = new THREE.MeshBasicMaterial({ color: A, transparent: true, opacity: 0.6 });
     const glow = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.02, 8, 64), glowM); glow.rotation.x = Math.PI / 2; glow.position.y = 0.02; g.add(glow);
     const st = item.kind === 'hero'
       ? { id: 'hero', info: { title: p.name }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM }
-      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM };
+      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
     addStation(g, st, MY);
     updates.push((dt, t) => { glowM.opacity = near === st ? 0.95 : 0.35 + 0.15 * Math.sin(t * 1.6 + k); });
   });
