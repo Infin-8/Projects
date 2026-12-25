@@ -6,7 +6,7 @@ const HOME = 'hall.quantumv.dev';
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname === '/api/stats') return stats(req, url, env);
+    if (url.pathname === '/api/stats' || url.pathname === '/api/stats/owner') return stats(req, url, env);
     const res = await handle(req, env, url);
     // count who reads the machine-readable surface, after responding (never slows the answer)
     if (env.VISITS && ctx && TRACKED(url.pathname) && url.hostname === HOME && (req.method === 'GET' || req.method === 'HEAD')) ctx.waitUntil(record(req, url, res.status, env).catch(() => {}));
@@ -165,7 +165,17 @@ function agentOf(ua) {
   if (/^Mozilla\//.test(ua)) return ['browser', 'browser'];
   return [ua ? (ua.split(/[\s/;(]/)[0] || 'unknown').slice(0, 40) : 'none', 'other'];
 }
+// the owner's own connections aren't counted: scripts/visits.mjs registers the current one (POST /api/stats/owner); only a salted
+// SHA-256 of the IP is kept (the last 5, in KV "owner-ips"), and each isolate caches the list for 5 minutes
+let OWNERS = { at: 0, set: new Set() };
+async function ipHash(env, ip) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.STATS_KEY || ''}|${ip}`)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function isOwner(req, env) {
+  if (Date.now() - OWNERS.at > 300000) { const L = env.HALL_SKY && await env.HALL_SKY.get('owner-ips', { type: 'json' }).catch(() => null); OWNERS = { at: Date.now(), set: new Set((L || []).map(x => x.h)) }; }
+  if (!OWNERS.set.size) return false;
+  return OWNERS.set.has(await ipHash(env, req.headers.get('cf-connecting-ip') || ''));
+}
 async function record(req, url, status, env) {
+  if (await isOwner(req, env)) return;
   const [agent, kind] = agentOf(req.headers.get('user-agent')), cf = req.cf || {}, now = new Date().toISOString();
   await env.VISITS.prepare(`INSERT INTO hits (day, path, agent, kind, network, country, status, n, first_utc, last_utc) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     ON CONFLICT (day, path, agent, network, country, status) DO UPDATE SET n = n + 1, last_utc = excluded.last_utc`)
@@ -177,6 +187,13 @@ async function stats(req, url, env) {
   const a = new TextEncoder().encode(key), b = new TextEncoder().encode(env.STATS_KEY || '');
   let same = !!env.STATS_KEY && a.length === b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) same = same && a[i] === b[i];
   if (!same) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: H });
+  if (url.pathname === '/api/stats/owner') {   // POST: this connection is the owner's; stop counting it
+    if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'POST' }), { status: 405, headers: H });
+    const h = await ipHash(env, req.headers.get('cf-connecting-ip') || ''), L = (await env.HALL_SKY.get('owner-ips', { type: 'json' }).catch(() => null)) || [];
+    const next = [{ h, added: new Date().toISOString().slice(0, 10) }, ...L.filter(x => x.h !== h)].slice(0, 5);
+    await env.HALL_SKY.put('owner-ips', JSON.stringify(next)); OWNERS.at = 0;
+    return new Response(JSON.stringify({ ok: true, known: next.length, new: !L.some(x => x.h === h) }), { headers: H });
+  }
   if (!env.VISITS) return new Response(JSON.stringify({ error: 'no database bound' }), { status: 500, headers: H });
   const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 7)), since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
   const q = (sql) => env.VISITS.prepare(sql).bind(since).all().then(r => r.results);

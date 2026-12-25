@@ -3,6 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 const key = readFileSync(`${homedir()}/.config/quantum-hall/stats-key`, 'utf8').trim(), days = Number(process.argv[2]) || 7;
+// first: this connection is yours, so it isn't counted (re-registered on every run, so a new home IP is picked up)
+const me = await fetch('https://hall.quantumv.dev/api/stats/owner', { method: 'POST', headers: { Authorization: `Bearer ${key}` } }).then(x => x.json()).catch(() => null);
+if (me && me.new) console.log('(registered this connection as yours: its visits are no longer counted)');
 const r = await fetch(`https://hall.quantumv.dev/api/stats?days=${days}`, { headers: { Authorization: `Bearer ${key}` } });
 if (!r.ok) { console.error(`stats: HTTP ${r.status}`); process.exit(1); }
 const S = await r.json();
