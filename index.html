@@ -1867,7 +1867,8 @@ const SKY_CARDS = {
       const L = SKY_SAT.list; if (!L) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('Tuning in…', 56, y + 40); return; }
       if (!L.length) { g.fillStyle = '#8e99b0'; g.font = '32px "IBM Plex Sans", sans-serif'; g.fillText('SatNOGS is quiet right now.', 56, y + 40); return; }
       const playing = this.fast();
-      if (!playing && performance.now() - SKY_SAT.t > 9000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
+      // rotates by itself unless a visitor stepped in the last minute
+      if (!playing && performance.now() - SKY_SAT.t > 9000 && performance.now() - (SKY_SAT.manual || -1e9) > 60000) { SKY_SAT.t = performance.now(); SKY_SAT.k = (SKY_SAT.k + 1) % L.length; }
       const o = L[SKY_SAT.k];
       if (SKY_SAT.imgFor !== o.id) { SKY_SAT.imgFor = o.id; SKY_SAT.img = null; const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (SKY_SAT.imgFor === o.id) SKY_SAT.img = im; }; im.src = 'https://vee.quantumv.dev' + o.waterfall; }
       // the waterfall, the whole pass squeezed into a square (frequency across, time down), with a playhead while it plays
@@ -1884,7 +1885,8 @@ const SKY_CARDS = {
       if (!playing) {
         g.fillText(`heard by ${who}`, 390, y + 124);
         g.fillText(ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`, 390, y + 164);
-        g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT' : 'E TO HEAR IT', 390, y + 222);
+        g.fillStyle = '#7dd3fc'; g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText(touchUI ? 'TAP TO HEAR IT · EDGES: ‹ ›' : 'E HEAR IT · Q ‹  › R', 390, y + 222);
+        g.fillStyle = '#6b7489'; g.font = '20px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.fillText(`${SKY_SAT.k + 1} / ${L.length}`, 968, y - 14); g.textAlign = 'left';
         g.fillStyle = '#6b7489'; g.font = '22px "IBM Plex Sans", sans-serif'; { const R = SKYD.radio; g.fillText(R && R.week ? `This week: ${R.week.sats} satellites heard by ${R.week.stations} stations` : 'Left: its waterfall, frequency across, time down.', 390, y + 270); } g.fillText('SatNOGS (Libre Space Foundation), CC BY-SA 4.0', 390, y + 298);
         return;
       }
@@ -1911,6 +1913,13 @@ const SKY_CARDS = {
       else g.fillText('listening…', 390, y + 252);
       g.fillStyle = '#7dd3fc'; g.font = '600 24px "IBM Plex Mono", monospace';
       g.fillText(`${A2.playbackRate === 1 ? 'FULL SPEED' : A2.playbackRate === 0.5 ? 'HALF SPEED, PITCH KEPT' : 'QUARTER SPEED, PITCH KEPT'} · ${touchUI ? 'TAP' : 'E'}: ${SKY_CARDS["HOW THEY'RE FOUND"].verb().toUpperCase()}`, 390, y + 290);
+    },
+    step(d) {   // previous / next recording; if one is playing, play the new one
+      const L = SKY_SAT.list; if (!L || !L.length) return;
+      const was = SKY_SAT.audio && !SKY_SAT.audio.paused, rate = was ? SKY_SAT.audio.playbackRate : 1;
+      if (was) SKY_SAT.audio.pause();
+      SKY_SAT.k = (SKY_SAT.k + d + L.length) % L.length; SKY_SAT.t = SKY_SAT.manual = performance.now();
+      if (was) { SKY_CARDS["HOW THEY'RE FOUND"].act(); if (SKY_SAT.audio) SKY_SAT.audio.playbackRate = rate; }
     },
     verb: () => { const A2 = SKY_SAT.audio; if (!A2 || A2.paused) return 'Hear it'; return A2.playbackRate === 1 ? 'Half speed' : A2.playbackRate === 0.5 ? 'Quarter speed' : 'Stop'; },
     act() {
@@ -8392,6 +8401,7 @@ addEventListener('keydown', e => {
     if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'KeyN') && (e.target === document.body || e.target === canvas)) { nextStop(); return; }
   } else if (e.code === 'KeyT' && (mode === 'walk' || mode === 'auto')) { startTour(); return; }
   if (world && e.key === 'Escape') { exitWorld(); return; }
+  if ((e.code === 'KeyQ' || e.code === 'KeyR') && world && near && near.step && mode === 'walk') { near.step(e.code === 'KeyQ' ? -1 : 1); return; }   // previous / next item on a station that has them
   if ((e.code === 'KeyE' || e.code === 'Enter') && near && mode === 'walk') { if (world || near.vee || near.act) worldAct(near); else enter(near, new THREE.Vector2(.5, .5)); }
   if (!liftPanel.hidden) { const k = { KeyK: FI.b4, KeyI: FI.b3, KeyR: FI.b2, KeyB: FI.b1, Digit1: FI.l1, Digit2: FI.l2, Digit3: FI.l3, Digit4: FI.l4 }[e.code]; if (k !== undefined && k !== player.floor) startRide(k); }
 });
@@ -8475,7 +8485,7 @@ function clickAt(x, y) {
   if (mode !== 'walk' && mode !== 'auto') return;
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  if (world) { const h = passVee(ray.intersectObjects(world.hit, false), world.vee); if (h) { const st = h.object.userData.station; if (st.pick && h.distance < 12 && st.pick(x, y)) return; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv); else walkTo(st); } return; }
+  if (world) { const h = passVee(ray.intersectObjects(world.hit, false), world.vee); if (h) { const st = h.object.userData.station; if (st.pick && h.distance < 12 && st.pick(x, y)) return; if (h.distance < (st.site ? 9 : st.portal ? 6.5 : 5.5)) worldAct(st, h.uv, h.object); else walkTo(st); } return; }
   const here = paintings.filter(p => p.floor === player.floor || p.mascot), links = hallLinks.filter(l => l.floor === player.floor);
   const veeHit = vee && !vee.away && vee.scale > 0.5 ? [vee.hitM] : [];
   const acts = hallActs.filter(a => a.floor === player.floor && a.mesh && a.act && (a.id === 'veeworld' || a.tap));   // the loading plate in front of her desk; the Entropy Room's exhibits
@@ -8492,8 +8502,10 @@ function clickAt(x, y) {
 }
 
 // in the world, acting on a station shows its details; acting on the exit painting dives back to the hall
-function worldAct(st, uv) {
+function worldAct(st, uv, obj) {
   if (st.vee) { if (!openAsk()) st.next(); return; }
+  // a station that steps through items: a tap on its screen's left or right edge goes back or forward
+  if (st.step && uv && obj && st.face && (obj === st.face || obj.parent === st.face) && (uv.x < 0.18 || uv.x > 0.82)) { st.step(uv.x < 0.5 ? -1 : 1); return; }
   if (st.act) { st.act(); return; }
   if (st.portal) enter(st, uv);
   else if (st.site) { if (st.uniforms) { st.uniforms.uHit.value.copy(uv || new THREE.Vector2(.5, .5)); st.burst = 1; } openSite(st.site.url); }
@@ -9426,7 +9438,7 @@ function buildProductWorld(p) {
     const glow = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.02, 8, 64), glowM); glow.rotation.x = Math.PI / 2; glow.position.y = 0.02; g.add(glow);
     const st = item.kind === 'hero'
       ? { id: 'hero', info: { title: p.name }, exhibit: true, standOff: 6.5, pitch: 0.55, nearDist: 7.6, glowM }
-      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: my < 5 ? 0.02 : 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb } : {}) };
+      : { id: 'm' + item.i, info: { title: item.title, text: item.text }, exhibit: true, standOff: 6.5, pitch: my < 5 ? 0.02 : 0.55, nearDist: 7.6, glowM, ...(live && live.act ? { act: live.act, actVerb: live.verb, step: live.step, face: scr } : {}) };
     addStation(g, st, my);
     updates.push((dt, t) => { glowM.opacity = near === st ? 0.95 : 0.35 + 0.15 * Math.sin(t * 1.6 + k); });
   });
