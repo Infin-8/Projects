@@ -1943,11 +1943,18 @@ function skyMorseText(o, A2, playing) {
    Table, the Flood, Grover, One Memory, Shor, the EaaS world) registers a function here that says, from that data, what
    is going on this moment: { key, title, sub, event }. Vee uses it two ways: an event (a Morse pass she's reading, the Birthday
    Table's first shared bucket, the sky's closest pair) she mentions unprompted when she's free (at most every 20 s, once per key),
-   and the moment is one of her idle nudges. Every line is filled in from the data on screen, so it can't drift from it. */
-const VEE_MOMENTS = {};
-let veeMomentLast = '', veeMomentT = 0, veeNudgeText = null;   // veeNudgeText: the v.text of her last nudge, which an event may cut short
-function veeMoment() { const f = world && VEE_MOMENTS[world.pt.p.id]; try { return f ? f() : null; } catch (e) { return null; } }
-VEE_MOMENTS.listen = () => {
+   and the moment is one of her idle nudges. Every line is filled in from the data on screen, so it can't drift from it.
+   She also follows your eyes: a live card (VEE_CARD_MOMENTS, by its title) you stop in front of for 2.5 s gets its own line,
+   from that card's data, once per visit; any other card, or none, and she speaks about the world's centrepiece. */
+const VEE_MOMENTS = {}, VEE_CARD_MOMENTS = {}, veeSaid = new Set();   // veeSaid: what she has said this visit (cleared by openWorld)
+let veeMomentT = 0, veeNudgeText = null, veeFaceTitle = null, veeFaceAt = 0;   // veeNudgeText: the v.text of her last nudge, which an event may cut short
+function veeMoment() {
+  if (!world) return null;
+  const id = world.pt.p.id, title = near && near.info && near.info.title, cf = title && VEE_CARD_MOMENTS[id] && VEE_CARD_MOMENTS[id][title];
+  if (cf) { try { const m = cf(); if (m && !veeSaid.has(m.key)) return Object.assign(m, { card: title, event: true }); } catch (e) {} }
+  const f = VEE_MOMENTS[id]; try { return f ? f() : null; } catch (e) { return null; }
+}
+function listenNow(where) {   // the recording on view (Listening In's Heard lately, A Crowded Sky's How they're found)
   const L = SKY_SAT.list; if (!L || !L.length) return null;
   const o = L[SKY_SAT.k % L.length], A2 = SKY_SAT.audio, playing = !!(A2 && !A2.paused && !SKY_SAT.fading), M = SKY_MORSE[o.id];
   const name = o.name.slice(0, 24), who = listenName(o.station).slice(0, 26) || 'a ground station';
@@ -1958,9 +1965,10 @@ VEE_MOMENTS.listen = () => {
   if (playing && M && M.state === 'none') return { key: 'faint:' + o.id, event: true, title: 'Too faint for me to read.', sub: `${name}'s Morse is under the noise here, and I don't guess letters.` };
   if (playing) return { key: 'play:' + o.id, title: `That's ${name},`, sub: `heard by ${who} ${listenAgo(o.end)}.` };
   const cw = L.find(r => /^CW/i.test(String(r.mode || '')));
-  if (cw) return { key: 'cw:' + cw.id, title: 'One of these is Morse code.', sub: `${cw.name.slice(0, 24)}'s beacon is in Heard lately. Play it and I'll read along.` };
+  if (cw) return { key: 'cw:' + cw.id, title: 'One of these is Morse code.', sub: `${cw.name.slice(0, 24)}'s beacon is ${where}. Play it and I'll read along.` };
   return { key: 'new:' + L[0].id, title: `${L[0].name.slice(0, 24)} was heard ${listenAgo(L[0].end)}`, sub: `by ${listenName(L[0].station).slice(0, 26) || 'a ground station'}.` };
-};
+}
+VEE_MOMENTS.listen = () => listenNow('in Heard lately');
 /* The radio goes quiet by itself (2026-12-25): leaving the radio worlds (by the door, a tour or a link), hiding the tab or locking
    the phone fades the recording out over 0.8 s (a gain after the analyser, so the spectrum and tuner see the signal unchanged),
    then stops it, puts it back to full speed and lets the audio engine sleep; leaving the page cuts it at once (there's no time
@@ -2205,6 +2213,26 @@ const LISTEN_CARDS = {
     if (H.length < 3) { g.fillStyle = '#8e99b0'; g.font = '26px "IBM Plex Sans", sans-serif'; g.fillText('The log is new: a bar is added every 6 hours.', 300, y + 120); }
   } },
 };
+// the live cards' own lines, by card title: each from the data that card draws
+const veeTop = (obj, n) => Object.values(obj || {}).map(v => [v, listenWeek(v.days)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, n);
+VEE_CARD_MOMENTS.listen = {
+  'HEARD LATELY': () => listenNow('on this screen'),
+  'THE NETWORK': () => { const R = SKYD.radio, t = R && veeTop(R.stations, 1)[0]; return t && { key: 'c:network', title: `${listenName(t[0].name).slice(0, 26) || 'One station'} is the busiest station this week:`, sub: `${skyN(t[1])} good recordings, of ${skyN(R.week.obs)} from ${skyN(R.week.stations)} stations.` }; },
+  'MOST HEARD': () => { const R = SKYD.radio, t = R && veeTop(R.sats, 1)[0]; return t && { key: 'c:most', title: `${t[0].name.slice(0, 24)} was heard most this week:`, sub: `${skyN(t[1])} good recordings, by ${Object.keys(t[0].st).length} stations.` }; },
+  'NEWLY HEARD': () => { const R = SKYD.radio, e = R && R.newly[R.newly.length - 1]; return e ? { key: 'c:newly', title: `${e.name.slice(0, 24)} is the newest voice.`, sub: `First heard ${listenAgo(e.at)}; the log began ${R.since.slice(0, 10)}.` } : R && { key: 'c:newly', title: 'Nothing newly heard yet.', sub: 'A new launch usually shows up here first.' }; },
+  'GONE QUIET': () => { const R = SKYD.radio, e = R && R.quiet[R.quiet.length - 1]; return e ? { key: 'c:quiet', title: `${e.name.slice(0, 24)} has gone quiet.`, sub: `Last heard ${e.last.slice(0, 10)}. A hint, never proof: someone has to schedule it.` } : R && { key: 'c:quiet', title: 'No one has gone quiet yet.', sub: 'It takes two weeks of log to tell.' }; },
+  'EVERY 6 HOURS': () => { const R = SKYD.radio, H = R && R.history.slice(-28), h = H && H[H.length - 1]; return h && { key: 'c:runs', title: `${skyN(h.obs)} good recordings in the last run,`, sub: H.length < 3 ? `at ${h.at.slice(11, 16)} UTC. The log is new: a bar is added every 6 hours.` : `at ${h.at.slice(11, 16)} UTC. The busiest of the last ${H.length}: ${skyN(Math.max(...H.map(r => r.obs)))}.` }; },
+  'The network': () => { const L = SKY_SAT.list, o = L && L.length && L[SKY_SAT.k % L.length]; return o && { key: 'c:dish:' + o.id, title: `The dish points where ${listenName(o.station).slice(0, 22) || 'the station'}'s antenna did,`, sub: `following ${o.name.slice(0, 22)} across its pass.` }; } };
+VEE_CARD_MOMENTS.sky = {
+  "HOW THEY'RE FOUND": () => listenNow('on this screen'),
+  'THE CATALOG': () => { const D = SKYD.data; if (!D) return null; const c = { S: 0, P: 0, D: 0 }; for (const m of D.meta) c['FCIK'.includes(m.type) ? 'D' : m.type === 'S' ? 'S' : 'P']++;
+    return { key: 'c:catalog', title: `${skyN(D.meta.length)} objects on the globe:`, sub: `${skyN(c.S)} Starlink, ${skyN(c.P)} other satellites, ${skyN(c.D)} pieces of debris.` }; },
+  '193 MILLION PAIRS': () => { const D = SKYD.data, T = SKYD.live && SKYD.live.stats; if (!D || !T) return null; const N = D.meta.length, pairs = N * (N - 1) / 2;
+    return { key: 'c:pairs', title: `${skyN(pairs)} pairs to check.`, sub: `Only ${skyN(T.cand)} are close enough to need a look: one in ${skyN(pairs / Math.max(1, T.cand))}.` }; },
+  'BUCKETS': () => { const T = SKYD.live && SKYD.live.stats; return T && { key: 'c:buckets', title: `${skyN(T.close)} pairs within 10 km.`, sub: `${skyN(T.docked)} docked, ${skyN(T.mates)} from the same launch, ${skyN(T.others.length)} neither.` }; },
+  'MOST ARE ON PURPOSE': () => { const T = SKYD.live && SKYD.live.stats; return T && { key: 'c:purpose', title: `${skyN(T.docked + T.mates)} of the ${skyN(T.close)} close pairs are on purpose:`, sub: 'docked together, or launched together.' }; },
+  'THE GEOSTATIONARY BELT': () => { const D = SKYD.data; if (!D) return null; const n = D.meta.filter(m => m.geo).length;
+    return { key: 'c:geo', title: `${skyN(n)} satellites hold station over the equator,`, sub: '35,786 km up, turning with the Earth.' }; } };
 let SKY_UI = null, SKY_API = null, SKY_FIND = null;   // SKY_API: the open sky world's locate(); SKY_FIND: a craft to find once it has loaded ({ name, say })
 try { const f = new URLSearchParams(location.search).get('find'); if (f) SKY_FIND = { name: f.slice(0, 40), say: true }; } catch (e) {}
 function skyUI() {
@@ -10719,6 +10747,7 @@ showHeader(7000);
 function openWorld(pt) {
   showHeader();
   if (!['sky', 'listen'].includes(pt.p.id)) skyQuiet();   // from one radio world to the other it keeps playing; anywhere else, quiet
+  veeSaid.clear();   // a new visit: Vee may mention things again
   // settle the hall paintings first, so the exit painting's view of the hall is calm
   for (const p of paintings) { p.amp = 0; p.uniforms.uAmp.value = 0; p.uniforms.uGlow.value = 0; }
   world = pt.p.id === 'platform' ? buildPlatformWorld() : pt.p.id === 'about' ? buildOfficeWorld(pt.p) : pt.p.id === 'vee' ? buildVeeWorld(pt.p) : buildProductWorld(pt.p); world.pt = pt;
@@ -11346,20 +11375,25 @@ function tick() {
 
   updateTour(dt);
   askFollow();
-  // something happens in the exhibit: she mentions it, when she's free (not answering, not on tour), at most every 20 s, once each
-  if (world && !tour && mode === 'walk' && performance.now() - veeMomentT > 20000) {
-    const g = world.vee, own = g && g.text && g.text === veeNudgeText;   // her own nudge can give way after 2 s; an answer or a tour line runs its course
-    const m = g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > (own ? 2 : 6 + g.total / 30) ? veeMoment() : null;
-    if (m && m.event && m.key !== veeMomentLast) { veeMomentLast = m.key; veeMomentT = performance.now(); g.say(m.title, m.sub, null, null); veeNudgeText = g.text; g.waveT = 1.4; }
+  // something happens in the exhibit, or you stop in front of a live card: she mentions it when she's free (not answering, not on
+  // tour), once each per visit; an exhibit's event at most every 20 s, a card you've faced for 2.5 s at most every 10 s
+  if (world) {
+    const now = performance.now(), ft = near && near.info ? near.info.title : null;
+    if (ft !== veeFaceTitle) { veeFaceTitle = ft; veeFaceAt = now; }
+    if (!tour && mode === 'walk' && now - veeMomentT > 10000) {
+      const g = world.vee, own = g && g.text && g.text === veeNudgeText;   // her own nudge can give way after 2 s; an answer or a tour line runs its course
+      const m = g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > (own ? 2 : 6 + g.total / 30) ? veeMoment() : null;
+      if (m && m.event && !veeSaid.has(m.key) && (m.card ? now - veeFaceAt > 2500 : now - veeMomentT > 20000)) { veeSaid.add(m.key); veeMomentT = now; g.say(m.title, m.sub, null, null); veeNudgeText = g.text; g.waveT = 1.4; }
+    }
   }
   // stand still a while and she offers a hint
   if (!tour && mode === 'walk' && performance.now() - lastInput > 16000) {
     const g = world ? world.vee : vee;
     if (g && !g.away && !g.resting && !g.asking && g.scale > 0.9 && g.reveal >= g.total && g.doneT > 6) {
       lastInput = performance.now();
-      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set, m0 = k % 3 === 0 ? veeMoment() : null, m = m0 && m0.key !== veeMomentLast ? m0 : null;   // in turn: what's happening (unless she just said it), a question about here, a tip
+      const hints = world ? WORLD_HINTS : HALL_HINTS, k = hintK++, set = veeContext().set, m0 = k % 3 === 0 ? veeMoment() : null, m = m0 && !veeSaid.has(m0.key) ? m0 : null;   // in turn: what's happening (unless she just said it), a question about here, a tip
       const h = m ? [m.title, m.sub] : k % 3 === 1 && set ? [`Ask me: “${set[1][veeTryK++ % set[1].length]}”`, touchUI ? 'Tap me to ask.' : 'Click me, or press E beside me.'] : hints[Math.floor(k / 3) % hints.length];
-      if (m) veeMomentLast = m.key;
+      if (m) veeSaid.add(m.key);
       g.say(h[0], h[1], null, null); veeNudgeText = g.text; g.waveT = 1.4;
     }
   }
