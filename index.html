@@ -1910,18 +1910,31 @@ function skyMorseText(o, A2, playing) {
   const text = r.chars.filter(c => c.t <= upto).map(c => c.c).join('').replace(/\s+/g, ' ').trim();
   return { head: `MORSE · ${r.wpm} WPM`, text: text || (playing ? 'listening for the first letter…' : ''), dim: !text };
 }
-/* The radio goes quiet by itself (2026-12-25): leaving the radio worlds (by the door, a tour or a link), hiding the tab, locking
-   the phone or leaving the page all stop the recording, put it back to full speed and let the audio engine sleep; it never starts
-   again on its own. A watchdog twice a second catches any other way out. A Morse reading in progress finishes and is kept. */
-function skyQuiet() {
-  const A2 = SKY_SAT.audio;
-  if (A2 && !A2.paused) { A2.pause(); A2.playbackRate = 1; SKY_SAT.t = performance.now(); }
-  if (SKY_SAT.ctx && SKY_SAT.ctx.state === 'running') SKY_SAT.ctx.suspend().catch(() => {});
+/* The radio goes quiet by itself (2026-12-25): leaving the radio worlds (by the door, a tour or a link), hiding the tab or locking
+   the phone fades the recording out over 0.8 s (a gain after the analyser, so the spectrum and tuner see the signal unchanged),
+   then stops it, puts it back to full speed and lets the audio engine sleep; leaving the page cuts it at once (there's no time
+   to fade). It never starts again on its own. A watchdog twice a second catches any other way out. A Morse reading in progress
+   finishes and is kept. */
+const SKY_FADE = 0.8;
+function skyQuiet(now) {
+  const A2 = SKY_SAT.audio, ctx = SKY_SAT.ctx, gn = SKY_SAT.gain;
+  const stop = () => {
+    clearTimeout(SKY_SAT.fadeT); SKY_SAT.fading = false;
+    if (A2 && !A2.paused) { A2.pause(); SKY_SAT.t = performance.now(); }
+    if (A2) A2.playbackRate = 1;
+    if (gn) { gn.gain.cancelScheduledValues(0); gn.gain.setValueAtTime(1, ctx.currentTime); }
+    if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+  };
+  if (now || !A2 || A2.paused || !gn || ctx.state !== 'running') return stop();
+  if (SKY_SAT.fading) return;
+  SKY_SAT.fading = true; const t = ctx.currentTime;
+  gn.gain.cancelScheduledValues(t); gn.gain.setValueAtTime(gn.gain.value, t); gn.gain.linearRampToValueAtTime(0, t + SKY_FADE);
+  SKY_SAT.fadeT = setTimeout(stop, SKY_FADE * 1000 + 50);
 }
 const skyRadioWorld = () => !!(world && ['sky', 'listen'].includes(world.pt.p.id));
 document.addEventListener('visibilitychange', () => { if (document.hidden) skyQuiet(); });
-addEventListener('pagehide', skyQuiet);
-setInterval(() => { if (!skyRadioWorld() && SKY_SAT.audio && !SKY_SAT.audio.paused) skyQuiet(); }, 500);
+addEventListener('pagehide', () => skyQuiet(true));
+setInterval(() => { if (!skyRadioWorld() && SKY_SAT.audio && !SKY_SAT.audio.paused && !SKY_SAT.fading) skyQuiet(); }, 500);
 function skyCardCanvas(p, title, live) { const c = mk(1024, 640); live.title = title; live.draw(c.getContext('2d'), p); return c; }
 // the common frame: product line, title, accent bar, one short line; returns where the live content starts
 function skyCardBase(g, p, title, line) {
@@ -2012,12 +2025,13 @@ const SKY_CARDS = {
     act() {
       const L = SKY_SAT.list; if (!L || !L.length) return;
       const A2 = SKY_SAT.audio;
-      if (A2 && !A2.paused) {   // full → half → quarter (pitch kept) → stop
+      if (A2 && !A2.paused && !SKY_SAT.fading) {   // full → half → quarter (pitch kept) → stop
         if (A2.playbackRate === 1) A2.playbackRate = 0.5; else if (A2.playbackRate === 0.5) A2.playbackRate = 0.25; else { A2.pause(); SKY_SAT.t = performance.now(); }
         return;
       }
-      if (!SKY_SAT.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; SKY_SAT.ctx = new AC(); SKY_SAT.an = SKY_SAT.ctx.createAnalyser(); SKY_SAT.an.fftSize = 8192; SKY_SAT.an.smoothingTimeConstant = 0.6; SKY_SAT.an.connect(SKY_SAT.ctx.destination); }
+      if (!SKY_SAT.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; SKY_SAT.ctx = new AC(); SKY_SAT.an = SKY_SAT.ctx.createAnalyser(); SKY_SAT.an.fftSize = 8192; SKY_SAT.an.smoothingTimeConstant = 0.6; SKY_SAT.gain = SKY_SAT.ctx.createGain(); SKY_SAT.an.connect(SKY_SAT.gain); SKY_SAT.gain.connect(SKY_SAT.ctx.destination); }
       if (SKY_SAT.ctx.state === 'suspended') SKY_SAT.ctx.resume();
+      clearTimeout(SKY_SAT.fadeT); SKY_SAT.fading = false; SKY_SAT.gain.gain.cancelScheduledValues(0); SKY_SAT.gain.gain.setValueAtTime(1, SKY_SAT.ctx.currentTime);   // a fade under way is called off
       const au = new Audio(); au.crossOrigin = 'anonymous'; au.preservesPitch = true; au.mozPreservesPitch = true; au.webkitPreservesPitch = true;
       au.src = L[SKY_SAT.k].audio; SKY_SAT.ctx.createMediaElementSource(au).connect(SKY_SAT.an);
       if (SKY_SAT.audio) SKY_SAT.audio.pause();
