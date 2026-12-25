@@ -4,8 +4,17 @@
 const HOME = 'hall.quantumv.dev';
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === '/api/stats') return stats(req, url, env);
+    const res = await handle(req, env, url);
+    // count who reads the machine-readable surface, after responding (never slows the answer)
+    if (env.VISITS && ctx && TRACKED(url.pathname) && url.hostname === HOME && (req.method === 'GET' || req.method === 'HEAD')) ctx.waitUntil(record(req, url, res.status, env).catch(() => {}));
+    return res;
+  },
+};
+async function handle(req, env, url) {
+  {
     if (url.hostname !== HOME && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
       url.protocol = 'https:'; url.hostname = HOME; url.port = '';
       return Response.redirect(url.toString(), 301);
@@ -23,8 +32,8 @@ export default {
       return new Response(snap.body, { status: snap.status, headers: { ...H, 'X-Sky-Source': 'snapshot' } });
     }
     return env.ASSETS.fetch(req);
-  },
-};
+  }
+}
 
 /* ---------- /api: read-only summaries for outside tools and bots (2026-12-25) ----------
    The same data the exhibits and Vee use, summarised with a stable schema: every response has `schema`, `generated_at`
@@ -134,4 +143,49 @@ async function build(path, url, env) {
     return { ...base('quantumv.listening.history/1', R.lastFetch, RADIO_SRC), log_began_utc: R.since, rows: R.history.map(r => ({ run_utc: r.at, since_utc: r.from, good_recordings: r.obs, satellites: r.sats, stations: r.stations })) };
   }
   return null;
+}
+
+/* ---------- visits to the machine-readable surface (2026-12-25) ----------
+   One row per day × path × agent × network × country × status, with a running count: who polls the API and llms.txt, from
+   where, and whether their ETags work (304). Stored: the agent's product name (ClaudeBot, curl, a browser), Cloudflare's
+   network name for where it came from (Amazon, Google, a home ISP) and the country. Never an IP address or a full user agent.
+   Read with the STATS_KEY secret: GET /api/stats?days=7 with Authorization: Bearer <key> (scripts/visits.mjs does it). */
+const RAW = new Set(['/sky.json', '/close-calls.json', '/sky-history.json', '/docking.json', '/radio.json']);
+function TRACKED(p) { return (p === '/api' || p.startsWith('/api/')) || p === '/llms.txt' || p === '/robots.txt' || RAW.has(p); }
+const BOTS = [['GPTBot', 'ai-crawler'], ['ChatGPT-User', 'ai-assistant'], ['OAI-SearchBot', 'ai-search'], ['ClaudeBot', 'ai-crawler'], ['Claude-User', 'ai-assistant'], ['Claude-SearchBot', 'ai-search'],
+  ['anthropic-ai', 'ai-crawler'], ['PerplexityBot', 'ai-search'], ['Perplexity-User', 'ai-assistant'], ['Google-Extended', 'ai-crawler'], ['Googlebot', 'search'], ['bingbot', 'search'], ['Applebot', 'search'],
+  ['DuckDuckBot', 'search'], ['YandexBot', 'search'], ['Amazonbot', 'ai-crawler'], ['Bytespider', 'ai-crawler'], ['CCBot', 'ai-crawler'], ['meta-externalagent', 'ai-crawler'], ['cohere-ai', 'ai-crawler'],
+  ['MistralAI-User', 'ai-assistant'], ['Diffbot', 'crawler'], ['AhrefsBot', 'crawler'], ['SemrushBot', 'crawler'], ['facebookexternalhit', 'preview'], ['Slackbot', 'preview'], ['Discordbot', 'preview'], ['Twitterbot', 'preview']];
+function agentOf(ua) {
+  ua = String(ua || '');
+  for (const [name, kind] of BOTS) if (ua.toLowerCase().includes(name.toLowerCase())) return [name, kind];
+  const tool = /^(curl|Wget|python-requests|python-httpx|aiohttp|Python-urllib|node-fetch|undici|node|axios|Go-http-client|okhttp|Java|libwww-perl|Ruby|PostmanRuntime|insomnia|HTTPie|Deno|Bun)\b/i.exec(ua);
+  if (tool) return [tool[1], 'tool'];
+  if (/bot|crawl|spider|scrap|fetch|monitor|uptime/i.test(ua)) return [(/([A-Za-z][\w.-]*(?:bot|crawler|spider|fetcher|monitor))/i.exec(ua) || [, 'other bot'])[1].slice(0, 40), 'bot'];
+  if (/^Mozilla\//.test(ua)) return ['browser', 'browser'];
+  return [ua ? (ua.split(/[\s/;(]/)[0] || 'unknown').slice(0, 40) : 'none', 'other'];
+}
+async function record(req, url, status, env) {
+  const [agent, kind] = agentOf(req.headers.get('user-agent')), cf = req.cf || {}, now = new Date().toISOString();
+  await env.VISITS.prepare(`INSERT INTO hits (day, path, agent, kind, network, country, status, n, first_utc, last_utc) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    ON CONFLICT (day, path, agent, network, country, status) DO UPDATE SET n = n + 1, last_utc = excluded.last_utc`)
+    .bind(now.slice(0, 10), url.pathname.replace(/\/+$/, '') || '/', agent, kind, String(cf.asOrganization || 'unknown').slice(0, 60), String(cf.country || '??'), status, now, now).run();
+}
+async function stats(req, url, env) {
+  const H = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+  const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const a = new TextEncoder().encode(key), b = new TextEncoder().encode(env.STATS_KEY || '');
+  let same = !!env.STATS_KEY && a.length === b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) same = same && a[i] === b[i];
+  if (!same) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: H });
+  if (!env.VISITS) return new Response(JSON.stringify({ error: 'no database bound' }), { status: 500, headers: H });
+  const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 7)), since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const q = (sql) => env.VISITS.prepare(sql).bind(since).all().then(r => r.results);
+  const [byDay, byAgent, byPath, byNetwork, byCountry, polling] = await Promise.all([
+    q('SELECT day, SUM(n) AS hits, SUM(CASE WHEN kind = \'browser\' THEN n ELSE 0 END) AS browser FROM hits WHERE day >= ? GROUP BY day ORDER BY day'),
+    q('SELECT agent, kind, SUM(n) AS hits, COUNT(DISTINCT path) AS paths, MIN(first_utc) AS first_utc, MAX(last_utc) AS last_utc FROM hits WHERE day >= ? GROUP BY agent, kind ORDER BY hits DESC LIMIT 50'),
+    q('SELECT path, SUM(n) AS hits, SUM(CASE WHEN kind <> \'browser\' THEN n ELSE 0 END) AS non_browser FROM hits WHERE day >= ? GROUP BY path ORDER BY hits DESC'),
+    q('SELECT network, SUM(n) AS hits FROM hits WHERE day >= ? GROUP BY network ORDER BY hits DESC LIMIT 25'),
+    q('SELECT country, SUM(n) AS hits FROM hits WHERE day >= ? GROUP BY country ORDER BY hits DESC LIMIT 25'),
+    q('SELECT agent, SUM(CASE WHEN status = 304 THEN n ELSE 0 END) AS not_modified, SUM(n) AS hits FROM hits WHERE day >= ? AND path LIKE \'/api%\' GROUP BY agent HAVING hits > 0 ORDER BY hits DESC LIMIT 20')]);
+  return new Response(JSON.stringify({ schema: 'quantumv.visits/1', generated_at: new Date().toISOString(), days, since, by_day: byDay, by_agent: byAgent, by_path: byPath, by_network: byNetwork, by_country: byCountry, api_polling: polling }, null, 1), { headers: H });
 }
