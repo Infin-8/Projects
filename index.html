@@ -1910,6 +1910,18 @@ function skyMorseText(o, A2, playing) {
   const text = r.chars.filter(c => c.t <= upto).map(c => c.c).join('').replace(/\s+/g, ' ').trim();
   return { head: `MORSE · ${r.wpm} WPM`, text: text || (playing ? 'listening for the first letter…' : ''), dim: !text };
 }
+/* The radio goes quiet by itself (2026-12-25): leaving the radio worlds (by the door, a tour or a link), hiding the tab, locking
+   the phone or leaving the page all stop the recording, put it back to full speed and let the audio engine sleep; it never starts
+   again on its own. A watchdog twice a second catches any other way out. A Morse reading in progress finishes and is kept. */
+function skyQuiet() {
+  const A2 = SKY_SAT.audio;
+  if (A2 && !A2.paused) { A2.pause(); A2.playbackRate = 1; SKY_SAT.t = performance.now(); }
+  if (SKY_SAT.ctx && SKY_SAT.ctx.state === 'running') SKY_SAT.ctx.suspend().catch(() => {});
+}
+const skyRadioWorld = () => !!(world && ['sky', 'listen'].includes(world.pt.p.id));
+document.addEventListener('visibilitychange', () => { if (document.hidden) skyQuiet(); });
+addEventListener('pagehide', skyQuiet);
+setInterval(() => { if (!skyRadioWorld() && SKY_SAT.audio && !SKY_SAT.audio.paused) skyQuiet(); }, 500);
 function skyCardCanvas(p, title, live) { const c = mk(1024, 640); live.title = title; live.draw(c.getContext('2d'), p); return c; }
 // the common frame: product line, title, accent bar, one short line; returns where the live content starts
 function skyCardBase(g, p, title, line) {
@@ -2144,7 +2156,7 @@ function skyUI() {
   document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'skyUI'; root.innerHTML = '<div class="labs"></div><div class="sky-card" hidden></div>'; document.body.appendChild(root);
   SKY_UI = { root, labs: root.querySelector('.labs'), card: root.querySelector('.sky-card') };
-  setInterval(() => { if (!world || world.pt.p.id !== 'sky') root.hidden = true; if ((!world || !['sky', 'listen'].includes(world.pt.p.id)) && SKY_SAT.audio && !SKY_SAT.audio.paused) SKY_SAT.audio.pause(); }, 400);   // another world, or the hall: hide the names; outside the two radio worlds, stop any recording
+  setInterval(() => { if (!world || world.pt.p.id !== 'sky') root.hidden = true; }, 400);   // another world, or the hall: hide the names (the sound is skyQuiet's)
   return SKY_UI;
 }
 const SKY_NB = [[0, 0, 0]];   // a cube and the 13 neighbours after it in (x, y, z) order: the other 13 see it from their side
@@ -10628,6 +10640,7 @@ helpBtn.addEventListener('click', () => { if (topEl.classList.contains('faded'))
 showHeader(7000);
 function openWorld(pt) {
   showHeader();
+  if (!['sky', 'listen'].includes(pt.p.id)) skyQuiet();   // from one radio world to the other it keeps playing; anywhere else, quiet
   // settle the hall paintings first, so the exit painting's view of the hall is calm
   for (const p of paintings) { p.amp = 0; p.uniforms.uAmp.value = 0; p.uniforms.uGlow.value = 0; }
   world = pt.p.id === 'platform' ? buildPlatformWorld() : pt.p.id === 'about' ? buildOfficeWorld(pt.p) : pt.p.id === 'vee' ? buildVeeWorld(pt.p) : buildProductWorld(pt.p); world.pt = pt;
@@ -10642,6 +10655,7 @@ function openWorld(pt) {
 }
 function exitWorld() {
   if (!world) return;
+  skyQuiet();   // the radio worlds' recording stops at the door
   showHeader();
   if (tour) endTour();
   const fromFloor = world.pt.floor;
