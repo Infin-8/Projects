@@ -1841,7 +1841,7 @@ function skyUI() {
   const st = document.createElement('style');
   st.textContent = `#skyUI { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
     #skyUI .sky-lab { position: absolute; left: 0; top: 0; font: 500 11px "IBM Plex Mono", ui-monospace, monospace; color: #e6f4ff; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px #000; will-change: transform; }
-    #skyUI .sky-lab.kS { color: #9fe3ff; } #skyUI .sky-lab.kF, #skyUI .sky-lab.kC, #skyUI .sky-lab.kI, #skyUI .sky-lab.kK { color: #ffb48a; }
+    #skyUI .sky-lab.kS { color: #9fe3ff; } #skyUI .sky-lab.kdock { font-size: 14px; color: #fff; font-weight: 600; } #skyUI .sky-lab.kF, #skyUI .sky-lab.kC, #skyUI .sky-lab.kI, #skyUI .sky-lab.kK { color: #ffb48a; }
     #skyUI .sky-card { position: absolute; left: 16px; top: 120px; width: min(320px, calc(100vw - 32px)); pointer-events: auto; background: rgba(7,9,15,.92); border: 1px solid rgba(125,211,252,.55); border-radius: 10px; padding: 12px 14px; color: #c9d2e3; font: 13px "IBM Plex Sans", system-ui, sans-serif; }
     #skyUI .sky-card b { display: block; color: #fff; font: 600 15px "IBM Plex Mono", monospace; padding-right: 22px; } #skyUI .sky-card .k { color: #7dd3fc; font-size: 12px; }
     #skyUI .sky-card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 0; } #skyUI .sky-card dt { color: #8e99b0; } #skyUI .sky-card dd { margin: 0; }
@@ -1877,7 +1877,8 @@ function skyLoad(done) {
     }
     SKYD.data = { recs, meta, d, asOf: new Date(d.fetched) }; SKYD.loading = false; call();
     json('/close-calls.json').catch(() => json('assets/close-calls-snapshot.json')).then(c => { SKYD.cc = c; call(); }).catch(() => {});
-    json('assets/world-110m.json').then(w => { SKYD.world = w; call(); }).catch(() => {});   // Natural Earth's countries, for the land and 'below it now'
+    json('assets/world-110m.json').then(w => { SKYD.world = w; call(); }).catch(() => {});
+    json('/docking.json').catch(() => json('assets/docking-seed.json')).then(k => { SKYD.dock = k; SKYD.dockSet = new Set(k.groups.filter(g => g.kind === 'station' || g.kind === 'servicing').flatMap(g => [...g.modules, ...g.visitors].map(o => o.norad))); call(); }).catch(() => {});   // who's docked to what   // Natural Earth's countries, for the land and 'below it now'
   }).catch(() => { SKYD.loading = false; SKYD.failed = true; call(); });
 }
 function skySculpture(P) {
@@ -1890,7 +1891,8 @@ function skySculpture(P) {
       { name: 'Debris only', scale: 3, low: true, keep: m => 'FCIK'.includes(m.type) },
       { name: 'Starlink only', scale: 3, low: true, keep: m => m.type === 'S' },
       { name: 'Close pairs (within 10 km)', scale: 1, pairs: true, keep: () => true },
-      { name: 'The geostationary belt', scale: 1.45, geoView: true, keep: m => m.geo }];   // every satellite named, its neighbours on the screen   // only objects with a neighbour within 10 km, each pair glowing
+      { name: 'The geostationary belt', scale: 1.45, geoView: true, keep: m => m.geo },
+      { name: 'Docked right now', scale: 1, dockView: true, keep: m => !!(SKYD.dockSet && SKYD.dockSet.has(m.norad)) }];   // stations and their visitors, servicing dockings   // every satellite named, its neighbours on the screen   // only objects with a neighbour within 10 km, each pair glowing
     // craft worth pointing out: a marker, a label and one orbit's track
     const FEAT = [[25544, 'ISS', '#ffffff'], [48274, 'Tiangong', '#ffd166'], [20580, 'Hubble', '#c4b5fd'], [31698, 'TerraSAR-X + TanDEM-X', '#86efac'], [36605, '', '#86efac']];   // the radar pair: one label (they fly about a kilometre apart)
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x343b52, metalness: 0.25, roughness: 0.6 })); plinth.position.y = 0.25; g.add(plinth);
@@ -2004,6 +2006,7 @@ function skySculpture(P) {
       }
       if (VIEWS[S.view].pairs) { drawCalls(x); st.needsUpdate = true; return; }
       if (VIEWS[S.view].geoView) { drawGeo(x); st.needsUpdate = true; return; }
+      if (VIEWS[S.view].dockView) { drawDock(x); st.needsUpdate = true; return; }
       const cnt = {}; for (const m of D.meta) cnt[m.type] = (cnt[m.type] || 0) + 1;
       const rows = [['Starlink', cnt.S || 0, 'S'], ['Other active satellites', cnt.P || 0, 'P'], ['Fengyun-1C debris (2007 test)', cnt.F || 0, 'F'], ['Cosmos 2251 debris (2009 crash)', cnt.C || 0, 'C'], ['Iridium 33 debris (2009 crash)', cnt.I || 0, 'I'], ['Cosmos 1408 debris (2021 test)', cnt.K || 0, 'K']];
       let y = 244;
@@ -2031,6 +2034,30 @@ function skySculpture(P) {
       x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${D.asOf.toISOString().slice(0, 10)}.`, 50, 1030);
       x.fillText('Screening, not a forecast: public orbits are good to about a kilometre.', 50, 1062);
       st.needsUpdate = true;
+    }
+    // the docked view's panel: each station or serviced satellite with what's docked to it, then the log of arrivals and departures
+    function drawDock(x) {
+      const K2 = SKYD.dock; let y = 244;
+      if (!K2) { x.fillStyle = '#c9d2e3'; x.font = '26px "IBM Plex Sans", sans-serif'; x.fillText('Loading…', 50, y); return; }
+      const fmtD = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const since = {}; for (const e of K2.events) if (e.type === 'arrived') since[e.craft] = e.at;
+      for (const g of K2.groups.filter(g => g.kind === 'station' || g.kind === 'servicing')) {
+        x.fillStyle = '#f1e6cf'; x.font = '40px "Young Serif", Georgia, serif'; x.fillText(g.kind === 'station' ? g.name : `${g.name} (geostationary)`, 50, y);
+        x.fillStyle = '#8e99b0'; x.font = '22px "IBM Plex Sans", sans-serif'; x.textAlign = 'right';
+        x.fillText(g.kind === 'station' ? `${g.modules.length} modules · ${g.visitors.length} visiting` : 'being serviced', 974, y); x.textAlign = 'left'; y += 46;
+        x.font = '26px "IBM Plex Mono", monospace';
+        g.visitors.forEach((v, k) => { const col = k % 2 ? 560 : 70; x.fillStyle = '#7dd3fc'; x.fillText(`${v.name}`.slice(0, 26), col, y); if (since[v.name]) { x.fillStyle = '#8e99b0'; x.font = '20px "IBM Plex Mono", monospace'; x.fillText(`since ${fmtD(since[v.name])}`, col + 320, y); x.font = '26px "IBM Plex Mono", monospace'; } if (k % 2 || k === g.visitors.length - 1) y += 38; });
+        y += 22;
+      }
+      x.fillStyle = '#8e99b0'; x.font = '600 24px "IBM Plex Mono", monospace'; x.fillText('ARRIVALS AND DEPARTURES', 50, y); y += 42;
+      const ev = K2.events.slice(-6).reverse();
+      x.font = '24px "IBM Plex Mono", monospace';
+      if (!ev.length) { x.fillStyle = '#c9d2e3'; x.font = '22px "IBM Plex Sans", sans-serif'; x.font = '24px "IBM Plex Sans", sans-serif'; x.fillText(`None yet: the log began ${fmtD(K2.since)} and grows as craft come and go.`, 50, y); y += 36; }
+      for (const e of ev) { x.fillStyle = '#8e99b0'; x.fillText(fmtD(e.at), 50, y); x.fillStyle = e.type === 'arrived' ? '#86efac' : '#ffb48a'; x.fillText(`${e.craft} ${e.type} ${e.type === 'arrived' ? 'at' : 'from'} ${e.host}`.slice(0, 56), 180, y); y += 32; }
+      x.fillStyle = '#6b7489'; x.font = '21px "IBM Plex Sans", sans-serif'; y = Math.max(y + 10, 990);
+      x.fillText('Docked craft fly as one: within 0.5 km and 5 m/s of each other in the public catalog.', 50, y);
+      x.fillText('Dates are when the catalog first showed it, hours to a day after the event.', 50, y + 28);
+      x.fillText(`Orbits: CelesTrak, from the U.S. Space Force catalog, as of ${SKYD.data.asOf.toISOString().slice(0, 10)}.`, 50, 1062);
     }
     // the geostationary view's panel: the belt, and the next 24 hours' closest neighbours there (any speed, within 10 km)
     function drawGeo(x) {
@@ -2187,6 +2214,14 @@ function skySculpture(P) {
       sky.updateMatrixWorld();
       const P = S.pts.geometry.attributes.position.array, n = SKYD.data.recs.length, view = VIEWS[S.view], meta = SKYD.data.meta;
       const ptr = SKY_PTR.t && performance.now() - SKY_PTR.t < 4000 && !touchUI ? SKY_PTR : { x: innerWidth / 2, y: innerHeight * 0.45 };
+      if (view.dockView && SKYD.dock) {   // one label per host: what's docked there
+        let k = 0;
+        for (const g of SKYD.dock.groups.filter(g => g.kind === 'station' || g.kind === 'servicing')) {
+          const i = S.idx.get(g.host.norad); if (i === undefined || !screenOf(i, P)) continue;
+          const L = LABELS[k++]; L.i = i; L.d.textContent = g.kind === 'station' ? `${g.name} · ${g.visitors.length} docked` : `${g.name} + ${g.visitors.map(v => v.name).join(', ')}`; L.d.className = 'sky-lab kdock'; L.d.hidden = false;
+        }
+        return;
+      }
       const R = view.geoView ? 1e9 : 230, cand = [];
       for (let i = 0; i < n; i++) {
         const sp = screenOf(i, P); if (!sp) continue;
@@ -2233,6 +2268,8 @@ function skySculpture(P) {
         <dl><dt>Height</dt><dd>${alt !== null ? fmtN(Math.round(alt)) + ' km' : '–'}</dd><dt>Speed</dt><dd>${spd !== null ? spd.toFixed(2) + ' km/s' : '–'}</dd>
         <dt>One orbit</dt><dd>${per > 1300 ? (per / 60).toFixed(1) + ' hours' : per.toFixed(0) + ' min'} · ${m.incl.toFixed(1)}° inclination</dd>
         <dt>${m.geo ? 'Position' : 'Below it now'}</dt><dd>${esc2(below || '–')}</dd>
+        ${(() => { const K2 = SKYD.dock; if (!K2) return ''; const host = K2.attached[m.norad]; const g = K2.groups.find(g => g.host.norad === m.norad && (g.kind === 'station' || g.kind === 'servicing'));
+          return host ? `<dt>Docked to</dt><dd>${esc2(K2.names[host] || host)}</dd>` : g ? `<dt>Docked here</dt><dd>${esc2(g.visitors.map(v => v.name).join(', ') || 'none')}</dd>` : ''; })()}
         <dt>Launched</dt><dd>${esc2(yr)} · ${esc2(m.launch)} · catalog no. ${m.norad}</dd>
         <dt>Next 24 h</dt><dd>${cp ? `closest pass ${cp.miss.toFixed(2)} km from ${esc2(other.name)} at ${cp.at.slice(11, 16)} UTC` : 'not among the closest passes screened'}</dd></dl>`;
       UI.card.hidden = false; UI.card.querySelector('.x').onclick = () => { UI.card.hidden = true; S.pick = -1; S.follow = -1; pickMark.visible = pickTrack.visible = false; };
@@ -2347,7 +2384,7 @@ function skySculpture(P) {
           t.sp.position.set(sky.position.x + r.x + out.x, sky.position.y + r.y + out.y + 0.08, sky.position.z + r.z + out.z);
         }
       } else for (const t of S.tags) t.sp.visible = false;
-      for (const ft of S.feat) { const hide = !!(view.pairs || view.geoView); ft.dot.visible = !hide; ft.track.visible = !hide; if (hide) ft.tag.visible = false; }
+      for (const ft of S.feat) { const hide = !!(view.pairs || view.geoView || view.dockView); ft.dot.visible = !hide; ft.track.visible = !hide; if (hide) ft.tag.visible = false; }
       earth.rotation.y = window.satellite.gstime(new Date(S.sim));   // the grid turns with the Earth (sidereal time)
       statT += dt; drawT += dt;
       if (statT > 10) { statT = 0; screen(); tracks(); if (S.pick >= 0) trackOf(S.pick); drawStats(); drawT = 0; }

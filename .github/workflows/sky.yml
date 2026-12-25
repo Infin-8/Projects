@@ -41,6 +41,7 @@ jobs:
         run: |
           npx --yes wrangler@4 kv key get sky.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/prev.json" || rm -f "$RUNNER_TEMP/prev.json"
           npx --yes wrangler@4 kv key get sky-history.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/history.json" || rm -f "$RUNNER_TEMP/history.json"
+          npx --yes wrangler@4 kv key get docking.json --namespace-id $NS --remote --text > "$RUNNER_TEMP/docking-prev.json" || rm -f "$RUNNER_TEMP/docking-prev.json"
       - name: Upload to KV
         run: npx --yes wrangler@4 kv key put sky.json --path "$RUNNER_TEMP/sky.json" --namespace-id $NS --remote
       # the next 24 hours' close calls (about 3 minutes); if this fails, the catalog above is already published
@@ -54,3 +55,9 @@ jobs:
         run: |
           node scripts/sky-history.mjs --sky "$RUNNER_TEMP/sky.json" --prev "$RUNNER_TEMP/prev.json" --cc "$RUNNER_TEMP/close-calls.json" --history "$RUNNER_TEMP/history.json" --out "$RUNNER_TEMP/history-new.json"
           npx --yes wrangler@4 kv key put sky-history.json --path "$RUNNER_TEMP/history-new.json" --namespace-id $NS --remote
+      # who's docked to what, and arrivals and departures confirmed by two runs in a row
+      - name: Docked craft
+        if: ${{ !cancelled() && steps.fetch.outcome == 'success' }}
+        run: |
+          node scripts/sky-docking.mjs --sky "$RUNNER_TEMP/sky.json" --prev "$RUNNER_TEMP/docking-prev.json" --out "$RUNNER_TEMP/docking.json"
+          npx --yes wrangler@4 kv key put docking.json --path "$RUNNER_TEMP/docking.json" --namespace-id $NS --remote
